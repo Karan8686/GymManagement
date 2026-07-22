@@ -1,0 +1,231 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import '../features/members/domain/member.dart';
+import '../features/members/domain/member_repository.dart';
+import 'logger.dart';
+
+class CsvImporter {
+  static const String defaultSheetExportUrl =
+      'https://docs.google.com/spreadsheets/d/1P18rAZrimzYGF_JzJ6RKsnYCF3rsDDVapkEMLsPw06A/export?format=csv';
+
+  /// Parses CSV string into a 2D list of row strings, handling quoted cells.
+  static List<List<String>> parseCsv(String csvText) {
+    final List<List<String>> rows = [];
+    final List<String> currentRow = [];
+    final StringBuffer currentCell = StringBuffer();
+    bool insideQuotes = false;
+
+    for (int i = 0; i < csvText.length; i++) {
+      final char = csvText[i];
+
+      if (char == '"') {
+        if (insideQuotes && i + 1 < csvText.length && csvText[i + 1] == '"') {
+          currentCell.write('"');
+          i++; // Skip escaped quote
+        } else {
+          insideQuotes = !insideQuotes;
+        }
+      } else if (char == ',' && !insideQuotes) {
+        currentRow.add(currentCell.toString().trim());
+        currentCell.clear();
+      } else if ((char == '\n' || char == '\r') && !insideQuotes) {
+        if (char == '\r' && i + 1 < csvText.length && csvText[i + 1] == '\n') {
+          i++; // Skip \n after \r
+        }
+        currentRow.add(currentCell.toString().trim());
+        currentCell.clear();
+        if (currentRow.any((cell) => cell.isNotEmpty)) {
+          rows.add(List.from(currentRow));
+        }
+        currentRow.clear();
+      } else {
+        currentCell.write(char);
+      }
+    }
+
+    if (currentCell.isNotEmpty || currentRow.isNotEmpty) {
+      currentRow.add(currentCell.toString().trim());
+      if (currentRow.any((cell) => cell.isNotEmpty)) {
+        rows.add(List.from(currentRow));
+      }
+    }
+
+    return rows;
+  }
+
+  /// Parses a date string in DD-MM-YYYY or YYYY-MM-DD format.
+  static DateTime? parseFlexibleDate(String? dateStr) {
+    if (dateStr == null || dateStr.trim().isEmpty) return null;
+    final cleanStr = dateStr.trim();
+
+    // Try standard ISO parse first
+    final isoParsed = DateTime.tryParse(cleanStr);
+    if (isoParsed != null) return isoParsed;
+
+    // Try DD-MM-YYYY format
+    final normalized = cleanStr.replaceAll('/', '-');
+    final parts = normalized.split('-');
+    if (parts.length == 3) {
+      final day = int.tryParse(parts[0]);
+      final month = int.tryParse(parts[1]);
+      final year = int.tryParse(parts[2]);
+
+      if (day != null && month != null && year != null) {
+        if (year > 1900 && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+          return DateTime(year, month, day);
+        }
+        // Handle YYYY-MM-DD if parts[0] is year
+        if (day > 1900 && month >= 1 && month <= 12 && year >= 1 && year <= 31) {
+          return DateTime(day, month, year);
+        }
+      }
+    }
+    return null;
+  }
+
+  /// Converts parsed CSV rows into MemberModel objects.
+  static List<MemberModel> csvRowsToMembers(List<List<String>> csvRows) {
+    if (csvRows.isEmpty) return [];
+
+    final headers = csvRows[0].map((h) => h.trim()).toList();
+    final List<MemberModel> members = [];
+
+    int getColumnIndex(List<String> possibleNames) {
+      for (final name in possibleNames) {
+        final index = headers.indexWhere(
+            (h) => h.toLowerCase() == name.toLowerCase().trim());
+        if (index != -1) return index;
+      }
+      return -1;
+    }
+
+    final srNoIdx = getColumnIndex(['Sr_No', 'Sr No', 'SrNo', 'ID']);
+    final nameIdx = getColumnIndex(['Name', 'Member Name', 'Full Name']);
+    final phoneIdx = getColumnIndex(['Phone_No', 'Phone No', 'Contact', 'Mobile']);
+    final startDateIdx = getColumnIndex(['Start_Date', 'Joining_Date', 'Start Date']);
+    final dueDateIdx = getColumnIndex(['Due_Date', 'Expiery Date', 'Expiry_Date', 'Due Date']);
+    final paymentDateIdx = getColumnIndex(['Payment_Date', 'Payment Date']);
+    final imageIdx = getColumnIndex(['Image', 'Image_Url', 'Photo']);
+
+    for (int i = 1; i < csvRows.length; i++) {
+      final row = csvRows[i];
+      if (row.isEmpty) continue;
+
+      String getVal(int index) {
+        if (index >= 0 && index < row.length) {
+          return row[index].trim();
+        }
+        return '';
+      }
+
+      final name = getVal(nameIdx);
+      if (name.isEmpty) continue; // Skip empty rows
+
+      final srNo = getVal(srNoIdx);
+      final phone = getVal(phoneIdx);
+      final startDateStr = getVal(startDateIdx);
+      final dueDateStr = getVal(dueDateIdx);
+      final paymentDateStr = getVal(paymentDateIdx);
+      final imageUrl = getVal(imageIdx);
+
+      final startDate = parseFlexibleDate(startDateStr);
+      final dueDate = parseFlexibleDate(dueDateStr);
+      final paymentDate = parseFlexibleDate(paymentDateStr);
+
+      // Package all columns into rawData
+      final Map<String, dynamic> rawData = {};
+      double fee = 0.0;
+
+      for (int c = 0; c < headers.length && c < row.length; c++) {
+        final header = headers[c];
+        final val = row[c].trim();
+        rawData[header] = val;
+
+        // Try extracting fee amount from plan headers if fee is 0
+        if (fee == 0.0 && val.isNotEmpty && (header.contains('Weight') || header.contains('Month') || header.contains('Year'))) {
+          final parsedFee = double.tryParse(val);
+          if (parsedFee != null && parsedFee > 0) {
+            fee = parsedFee;
+          }
+        }
+      }
+
+      members.add(MemberModel(
+        id: '',
+        srNo: srNo,
+        name: name,
+        contactNumber: phone,
+        membershipFees: fee,
+        admissionDate: startDate,
+        joiningDate: startDate,
+        membershipExpiryDate: dueDate,
+        paymentDate: paymentDate,
+        imageUrl: imageUrl.isNotEmpty ? imageUrl : null,
+        rawData: rawData,
+      ));
+    }
+
+    return members;
+  }
+
+  /// Downloads CSV from a public Google Sheet URL and imports to Supabase.
+  static Future<int> importFromGoogleSheetUrl(
+    String sheetUrl,
+    MemberRepository repository, {
+    Function(int current, int total)? onProgress,
+  }) async {
+    String csvUrl = sheetUrl;
+    if (sheetUrl.contains('docs.google.com/spreadsheets')) {
+      final regExp = RegExp(r'/d/([a-zA-Z0-9-_]+)');
+      final match = regExp.firstMatch(sheetUrl);
+      if (match != null) {
+        final sheetId = match.group(1);
+        csvUrl = 'https://docs.google.com/spreadsheets/d/$sheetId/export?format=csv';
+      }
+    }
+
+    Logger.i('CsvImporter', 'Downloading CSV from: $csvUrl');
+    final response = await http.get(Uri.parse(csvUrl));
+
+    if (response.statusCode != 200) {
+      throw Exception('Failed to download Google Sheet CSV (HTTP ${response.statusCode})');
+    }
+
+    final csvText = utf8.decode(response.bodyBytes);
+    return importFromCsvString(csvText, repository, onProgress: onProgress);
+  }
+
+  /// Imports members from raw CSV text into Supabase in batches.
+  static Future<int> importFromCsvString(
+    String csvText,
+    MemberRepository repository, {
+    Function(int current, int total)? onProgress,
+  }) async {
+    final csvRows = parseCsv(csvText);
+    final members = csvRowsToMembers(csvRows);
+
+    if (members.isEmpty) return 0;
+
+    const batchSize = 100;
+    int importedCount = 0;
+
+    for (int i = 0; i < members.length; i += batchSize) {
+      final end = (i + batchSize < members.length) ? i + batchSize : members.length;
+      final batch = members.sublist(i, end);
+
+      final result = await repository.bulkUpsertMembers(batch);
+      if (result.isFailure) {
+        Logger.e('CsvImporter', 'Error importing batch', result.failureOrNull);
+      } else {
+        importedCount += batch.length;
+      }
+
+      if (onProgress != null) {
+        onProgress(importedCount, members.length);
+      }
+    }
+
+    Logger.i('CsvImporter', 'Successfully imported $importedCount members');
+    return importedCount;
+  }
+}
