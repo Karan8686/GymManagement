@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:expressive_refresh/expressive_refresh.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:provider/provider.dart' as legacy_provider;
 import '../viewmodels/member_viewmodel.dart';
 import '../models/member.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:fluttertoast/fluttertoast.dart';
-import 'dart:io';
-import 'package:share_plus/share_plus.dart';
+import '../utils/sharing_utils.dart';
 
 class InactiveMembersPage extends ConsumerStatefulWidget {
   const InactiveMembersPage({super.key});
@@ -65,6 +63,8 @@ void initState() {
 
     // Flag to prevent multiple clicks
     bool isUpdating = false;
+    bool markAsPaid = true;
+    DateTime selectedPaymentDate = DateTime.now();
 
     // FIXED: Set start date to member's current expiry date + 1 day (new cycle starts day after expiry)
     DateTime selectedStartDate = member.membershipExpiryDate != null 
@@ -95,19 +95,14 @@ void initState() {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) {
-        return WillPopScope(
-          onWillPop: () async {
-            // Dismiss keyboard when back button is pressed
+        return PopScope(
+          canPop: true,
+          onPopInvokedWithResult: (didPop, result) {
             FocusManager.instance.primaryFocus?.unfocus();
-            await Future.delayed(const Duration(milliseconds: 100));
-            return true;
           },
           child: StatefulBuilder(
             builder: (builderContext, setDialogState) {
               return AlertDialog(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
                 title: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -190,6 +185,49 @@ void initState() {
                             }
                           },
                         ),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Checkbox(
+                              value: markAsPaid,
+                              onChanged: (value) {
+                                setDialogState(() {
+                                  markAsPaid = value ?? true;
+                                });
+                              },
+                              activeColor: Colors.black87,
+                            ),
+                            const Text(
+                              'Mark as Paid',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (markAsPaid) ...[
+                          const SizedBox(height: 12),
+                          _buildDatePickerField(
+                            'Payment Date',
+                            selectedPaymentDate,
+                            Icons.payment_outlined,
+                            () async {
+                              FocusManager.instance.primaryFocus?.unfocus();
+                              await Future.delayed(const Duration(milliseconds: 100));
+                              if (!builderContext.mounted) return;
+                              final date = await showDatePicker(
+                                context: builderContext,
+                                initialDate: selectedPaymentDate,
+                                firstDate: DateTime(2020),
+                                lastDate: DateTime(2030),
+                              );
+                              if (date != null && builderContext.mounted) {
+                                setDialogState(() => selectedPaymentDate = date);
+                              }
+                            },
+                          ),
+                        ],
                         const SizedBox(height: 16),
                         _buildLabel('Membership Period'),
                         const SizedBox(height: 4),
@@ -328,15 +366,24 @@ void initState() {
                             _dateFormatter.format(selectedStartDate);
                         updatedData['Expiery Date'] = 
                             _dateFormatter.format(selectedExpiryDate);
+                        if (markAsPaid) {
+                          updatedData['Payment_Date'] = 
+                              _dateFormatter.format(selectedPaymentDate);
+                        } else {
+                          updatedData['Payment_Date'] = '';
+                        }
 
                         debugPrint('✅ Updating member with data: $updatedData');
                         debugPrint('   Start_Date: ${updatedData['Start_Date']}');
                         debugPrint('   Expiery Date: ${updatedData['Expiery Date']}');
+                        debugPrint('   Payment_Date: ${updatedData['Payment_Date']}');
 
                         final updatedMember = member.copyWith(
                           rawData: updatedData,
                           joiningDate: selectedStartDate,
                           membershipExpiryDate: selectedExpiryDate,
+                          paymentDate: markAsPaid ? selectedPaymentDate : null,
+                          clearPaymentDate: !markAsPaid,
                         );
                         final viewModel = legacy_provider.Provider.of<MemberViewModel>(
                           builderContext,
@@ -495,54 +542,6 @@ void initState() {
     );
   }
 
-  Future<void> _sendWhatsAppMessage(Member member) async {
-    var phone = member.contactNumber.replaceAll(RegExp(r'[^\d+]'), '');
-    if (phone.length == 10) phone = '91$phone';
-
-    final dueDate = member.membershipExpiryDate ?? DateTime.now();
-
-    // FIXED: Use M/d/yyyy format in WhatsApp message
-    final message = '''Hi ${member.name},
-This is reminder that your Gym Membership Fee Is Due On, ${_dateFormatter.format(dueDate)}
-Please Make your Payment online using the QR code or at the front desk to avoid any Interruption
-In your Membership 
-
-In Case you have already paid the fee than please Inform To the Front desk  
-or If you are not coming to the gym than reply on this message 
-
-Thank You 
-LIONS GYM''';
-
-    try {
-      final qrFile = File('d:/StudentH-main/assets/Payment Qr.jpg');
-      if (await qrFile.exists()) {
-        await Share.shareXFiles(
-          [XFile(qrFile.path)],
-          text: message,
-          subject: 'LIONS GYM Payment Reminder',
-        );
-      } else {
-        final encodedMessage = Uri.encodeComponent(message);
-        final url = Uri.parse('https://wa.me/$phone?text=$encodedMessage');
-        if (await canLaunchUrl(url)) {
-          await launchUrl(url, mode: LaunchMode.externalApplication);
-        }
-      }
-
-      Fluttertoast.showToast(
-        msg: "💬 WhatsApp message sent to ${member.name}",
-        gravity: ToastGravity.BOTTOM,
-        backgroundColor: Colors.green,
-        textColor: Colors.white,
-      );
-    } catch (e) {
-      debugPrint("Error opening WhatsApp: $e");
-      if (mounted) {
-        _showSnackBar(context, "Unable to open WhatsApp", isError: true);
-      }
-    }
-  }
-
   List<Member> _getInactiveMembers(List<Member> members) {
     final now = DateTime.now();
     
@@ -627,41 +626,55 @@ LIONS GYM''';
   final rawInput = member.data['Image']?.toString().trim();
   final imageUrl = _convertToDirectImageUrl(rawInput);
 
-  return Container(
+  return Card(
     margin: const EdgeInsets.only(bottom: 12),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: Colors.grey[300]!),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // 🔽 Collapsed header (tappable, no arrow)
-        InkWell(
-          onTap: () {
-            setState(() {
-              if (isExpanded) {
-                _expandedMemberIds.remove(member.id);
-              } else {
-                _expandedMemberIds.add(member.id);
-              }
-            });
-          },
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                // Avatar with image or fallback
-                SizedBox(
-                  width: 80,
-                  height: 80,
-                  child: ClipOval(
-                    child: imageUrl != null
-                        ? Image.network(
-                            imageUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stack) => Container(
+    child: AnimatedSize(
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 🔽 Collapsed header (tappable, no arrow)
+          InkWell(
+            onTap: () {
+              setState(() {
+                if (isExpanded) {
+                  _expandedMemberIds.remove(member.id);
+                } else {
+                  _expandedMemberIds.add(member.id);
+                }
+              });
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  // Avatar with image or fallback
+                  SizedBox(
+                    width: 80,
+                    height: 80,
+                    child: ClipOval(
+                      child: imageUrl != null
+                          ? Image.network(
+                              imageUrl,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stack) => Container(
+                                color: Colors.orange[50],
+                                child: Center(
+                                  child: Text(
+                                    member.name.isNotEmpty
+                                        ? member.name[0].toUpperCase()
+                                        : '?',
+                                    style: TextStyle(
+                                      color: Colors.orange[700],
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            )
+                          : Container(
                               color: Colors.orange[50],
                               child: Center(
                                 child: Text(
@@ -676,141 +689,126 @@ LIONS GYM''';
                                 ),
                               ),
                             ),
-                          )
-                        : Container(
-                            color: Colors.orange[50],
-                            child: Center(
-                              child: Text(
-                                member.name.isNotEmpty
-                                    ? member.name[0].toUpperCase()
-                                    : '?',
-                                style: TextStyle(
-                                  color: Colors.orange[700],
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 16,
-                                ),
-                              ),
-                            ),
-                          ),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          member.name,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black87,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Plan: $planName',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Colors.grey[600],
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Inactive: ${daysInactive != null ? '$daysInactive days' : 'N/A'}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.orange[700],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // Action icons (keep WhatsApp + Renew)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        member.name,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.black87,
+                      IconButton(
+                        icon: const Icon(Icons.refresh, size: 20),
+                        color: Colors.black54,
+                        tooltip: 'Renew Membership',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: () => _showPaymentDialog(context, member),
+                      ),
+                      const SizedBox(width: 8),
+                      if (member.contactNumber.isNotEmpty)
+                        IconButton(
+                          icon: const Icon(Icons.chat, size: 20),
+                          color: Colors.green[700],
+                          tooltip: 'Send WhatsApp',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          onPressed: () => SharingUtils.sendWhatsApp(context, member),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+  
+          // 🔽 Expanded content
+          if (isExpanded) ...[
+            const SizedBox(height: 12),
+            Divider(color: Colors.grey[300], height: 1),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildInfoItem(
+                          'Membership Fee',
+                          '₹${member.membershipFees.toStringAsFixed(0)}',
+                          Colors.black87,
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Plan: $planName',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Colors.grey[600],
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Inactive: ${daysInactive != null ? '$daysInactive days' : 'N/A'}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.orange[700],
+                      Expanded(
+                        child: _buildInfoItem(
+                          'Days Inactive',
+                          daysInactive != null ? '$daysInactive days' : 'N/A',
+                          Colors.orange[700]!,
                         ),
                       ),
                     ],
                   ),
-                ),
-                // Action icons (keep WhatsApp + Renew)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.refresh, size: 20),
-                      color: Colors.black54,
-                      tooltip: 'Renew Membership',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      onPressed: () => _showPaymentDialog(context, member),
-                    ),
-                    const SizedBox(width: 8),
-                    if (member.contactNumber.isNotEmpty)
-                      IconButton(
-                        icon: const Icon(Icons.chat, size: 20),
-                        color: Colors.green[700],
-                        tooltip: 'Send WhatsApp',
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        onPressed: () => _sendWhatsAppMessage(member),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildInfoItem(
+                          'Expired On',
+                          _getFormattedDate(member),
+                          Colors.red[700]!,
+                        ),
                       ),
-                  ],
-                ),
-              ],
+                      Expanded(
+                        child: _buildInfoItem(
+                          'Contact',
+                          member.contactNumber.isNotEmpty
+                              ? member.contactNumber
+                              : 'N/A',
+                          Colors.grey[700]!,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ],
+              ),
             ),
-          ),
-        ),
-
-        // 🔽 Expanded content
-        if (isExpanded) ...[
-          const SizedBox(height: 12),
-          Divider(color: Colors.grey[300], height: 1),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildInfoItem(
-                        'Membership Fee',
-                        '₹${member.membershipFees.toStringAsFixed(0)}',
-                        Colors.black87,
-                      ),
-                    ),
-                    Expanded(
-                      child: _buildInfoItem(
-                        'Days Inactive',
-                        daysInactive != null ? '$daysInactive days' : 'N/A',
-                        Colors.orange[700]!,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildInfoItem(
-                        'Expired On',
-                        _getFormattedDate(member),
-                        Colors.red[700]!,
-                      ),
-                    ),
-                    Expanded(
-                      child: _buildInfoItem(
-                        'Contact',
-                        member.contactNumber.isNotEmpty
-                            ? member.contactNumber
-                            : 'N/A',
-                        Colors.grey[700]!,
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 12),
-              ],
-            ),
-          ),
+          ],
         ],
-      ],
+      ),
     ),
   );
 }
@@ -821,21 +819,15 @@ LIONS GYM''';
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
         title: const Text('Inactive Members'),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
-        elevation: 0,
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(
-            height: 1,
-            color: Colors.grey[300],
-          ),
+          child: Divider(height: 1, thickness: 1, color: Colors.grey[100]),
         ),
       ),
       body: legacy_provider.Consumer<MemberViewModel>(
   builder: (context, viewModel, child) {
     if (viewModel.isLoading && viewModel.members.isEmpty) {
-      return const Center(child: CircularProgressIndicator(color: Colors.black87));
+      return const Center(child: CircularProgressIndicator());
     }
     if (viewModel.error != null && viewModel.members.isEmpty) {
       return Center(
@@ -885,14 +877,19 @@ LIONS GYM''';
         Container(
           color: Colors.white,
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: TextField(
+          child: SearchBar(
             controller: _searchController,
-            decoration: InputDecoration(
-              hintText: 'Search by name or phone...',
-              hintStyle: TextStyle(fontSize: 14, color: Colors.grey[500]),
-              prefixIcon: Icon(Icons.search, size: 20, color: Colors.grey[600]),
-              suffixIcon: _searchQuery.isNotEmpty
-                  ? IconButton(
+            hintText: 'Search by name or phone...',
+            hintStyle: WidgetStateProperty.all(
+              TextStyle(fontSize: 14, color: Colors.grey[500]),
+            ),
+            textStyle: WidgetStateProperty.all(
+              const TextStyle(fontSize: 14, color: Colors.black87),
+            ),
+            leading: Icon(Icons.search, size: 20, color: Colors.grey[600]),
+            trailing: _searchQuery.isNotEmpty
+                ? [
+                    IconButton(
                       icon: Icon(Icons.clear, size: 20, color: Colors.grey[600]),
                       onPressed: () {
                         setState(() {
@@ -901,13 +898,21 @@ LIONS GYM''';
                         });
                       },
                     )
-                  : null,
-              filled: true,
-              fillColor: Colors.grey[100],
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide.none,
+                  ]
+                : null,
+            elevation: WidgetStateProperty.all(0),
+            backgroundColor: WidgetStateProperty.all(Colors.grey[100]),
+            shape: WidgetStateProperty.all(
+              RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(28),
               ),
+            ),
+            padding: WidgetStateProperty.all(
+              const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            constraints: const BoxConstraints(
+              minHeight: 44,
+              maxHeight: 44,
             ),
             onChanged: (value) {
               setState(() => _searchQuery = value);
@@ -956,7 +961,9 @@ LIONS GYM''';
 
         // 📋 List
         Expanded(
-          child: RefreshIndicator(
+          child: ExpressiveRefreshIndicator(
+            color: Theme.of(context).colorScheme.primary,
+            backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
             onRefresh: () async {
               await viewModel.reloadMembers();
             },

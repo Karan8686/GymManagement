@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:provider/provider.dart' as legacy_provider;
+import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart' hide User;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:animations/animations.dart';
 import 'firebase_options.dart';
 import 'viewmodels/member_viewmodel.dart';
 import 'services/network_service.dart';
@@ -50,12 +52,99 @@ class MyApp extends StatelessWidget {
       providers: [legacy_provider.ChangeNotifierProvider(create: (_) => MemberViewModel())],
       child: MaterialApp(
         title: 'Lions Gym',
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF1E293B),
+            brightness: Brightness.light,
+          ),
+          scaffoldBackgroundColor: Colors.grey[50],
+          pageTransitionsTheme: const PageTransitionsTheme(
+            builders: {
+              TargetPlatform.android: FadeThroughPageTransitionsBuilder(),
+              TargetPlatform.iOS: FadeThroughPageTransitionsBuilder(),
+              TargetPlatform.macOS: FadeThroughPageTransitionsBuilder(),
+              TargetPlatform.windows: FadeThroughPageTransitionsBuilder(),
+            },
+          ),
+          appBarTheme: AppBarTheme(
+            centerTitle: false,
+            elevation: 0,
+            backgroundColor: Colors.white,
+            foregroundColor: Colors.black87,
+            surfaceTintColor: Colors.transparent,
+            titleTextStyle: TextStyle(
+              fontSize: 16.sp,
+              fontWeight: FontWeight.w600,
+              color: Colors.black87,
+            ),
+          ),
+          navigationBarTheme: NavigationBarThemeData(
+            backgroundColor: Colors.white,
+            indicatorColor: const Color(0xFF1E293B).withValues(alpha: 0.1),
+            labelTextStyle: WidgetStateProperty.all(
+              TextStyle(
+                fontSize: 11.sp,
+                fontWeight: FontWeight.w600,
+                color: Colors.black87,
+              ),
+            ),
+            iconTheme: WidgetStateProperty.resolveWith((states) {
+              if (states.contains(WidgetState.selected)) {
+                return const IconThemeData(color: Color(0xFF1E293B));
+              }
+              return IconThemeData(color: Colors.grey[600]);
+            }),
+          ),
+          cardTheme: CardThemeData(
+            elevation: 2,
+            shadowColor: Colors.black.withValues(alpha: 0.05),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16.w),
+              side: BorderSide(color: Colors.grey[200]!, width: 1),
+            ),
+            color: Colors.white,
+          ),
+          chipTheme: ChipThemeData(
+            shape: StadiumBorder(),
+            padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
+            labelStyle: TextStyle(
+              fontSize: 12.sp,
+              fontWeight: FontWeight.w500,
+              color: Colors.black87,
+            ),
+          ),
+          dialogTheme: DialogThemeData(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28.w),
+            ),
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
+            titleTextStyle: TextStyle(
+              fontSize: 20.sp,
+              fontWeight: FontWeight.w600,
+              color: Colors.black87,
+            ),
+            contentTextStyle: TextStyle(
+              fontSize: 14.sp,
+              color: Colors.grey[800],
+            ),
+          ),
+          floatingActionButtonTheme: FloatingActionButtonThemeData(
+            backgroundColor: const Color(0xFF1E293B),
+            foregroundColor: Colors.white,
+            elevation: 3,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16.w),
+            ),
+          ),
+        ),
         builder: (context, child) {
           // 👇 Ensure ScreenUtil is initialized for all routes
           ScreenUtil.ensureScreenSize();
           return MediaQuery(
             // 👇 Preserve system text scale (important for accessibility)
-            data: MediaQuery.of(context).copyWith(textScaleFactor: 1.0),
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
             child: child!,
           );
         },
@@ -66,25 +155,80 @@ class MyApp extends StatelessWidget {
   }
 }
 
-class AuthWrapper extends StatelessWidget {
+class AuthWrapper extends StatefulWidget {
   const AuthWrapper({super.key});
 
   @override
+  State<AuthWrapper> createState() => _AuthWrapperState();
+}
+
+class _AuthWrapperState extends State<AuthWrapper> {
+  StreamSubscription<AuthState>? _supabaseSubscription;
+  StreamSubscription<User?>? _firebaseSubscription;
+  bool _isLoading = true;
+  bool _isAuthenticated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkAuth();
+  }
+
+  void _checkAuth() {
+    // Check initial state synchronously
+    final hasSupabase = Supabase.instance.client.auth.currentSession != null;
+    final hasFirebase = FirebaseAuth.instance.currentUser != null;
+
+    if (hasSupabase || hasFirebase) {
+      setState(() {
+        _isAuthenticated = true;
+        _isLoading = false;
+      });
+    }
+
+    // Listen to Supabase changes
+    _supabaseSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((data) {
+      _updateAuthState();
+    });
+
+    // Listen to Firebase changes
+    _firebaseSubscription = FirebaseAuth.instance.authStateChanges().listen((user) {
+      _updateAuthState();
+    });
+  }
+
+  void _updateAuthState() {
+    final hasSupabase = Supabase.instance.client.auth.currentSession != null;
+    final hasFirebase = FirebaseAuth.instance.currentUser != null;
+
+    if (mounted) {
+      setState(() {
+        _isAuthenticated = hasSupabase || hasFirebase;
+        _isLoading = false;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _supabaseSubscription?.cancel();
+    _firebaseSubscription?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return StreamBuilder<User?>(
-      stream: FirebaseAuth.instance.authStateChanges(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
-        if (snapshot.hasData && snapshot.data != null) {
-          return const MainScaffold();
-        }
-        return const LoginPage();
-      },
-    );
+    if (_isLoading) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_isAuthenticated) {
+      return const MainScaffold();
+    }
+
+    return const LoginPage();
   }
 }
 
@@ -139,50 +283,63 @@ class _MainScaffoldState extends State<MainScaffold> {
         ),
         physics: const BouncingScrollPhysics(),
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: Colors.grey[300]!, width: 1)),
-        ),
-        child: BottomNavigationBar(
-          currentIndex: _selectedIndex,
-          selectedItemColor: Colors.black87,
-          unselectedItemColor: Colors.grey[400],
-          backgroundColor: Colors.white,
-          elevation: 0,
-          type: BottomNavigationBarType.fixed,
-          selectedFontSize: 12.sp, // 👈 Scale font
-          unselectedFontSize: 12.sp, // 👈 Scale font
-          selectedLabelStyle: TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: 12.sp,
+      bottomNavigationBar: SafeArea(
+        child: Container(
+          margin: EdgeInsets.fromLTRB(16.w, 0, 16.w, 8.h),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24.w),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.08),
+                blurRadius: 16,
+                offset: const Offset(0, 4),
+              ),
+            ],
+            border: Border.all(
+              color: Colors.grey[100]!,
+              width: 1,
+            ),
           ),
-          onTap: (index) {
-            setState(() {
-              _selectedIndex = index;
-              _pageController.animateToPage(
-                index,
-                duration: const Duration(milliseconds: 350),
-                curve: Curves.ease,
-              );
-            });
-          },
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.home_outlined),
-              activeIcon: Icon(Icons.home),
-              label: 'Home',
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24.w),
+            child: NavigationBar(
+              selectedIndex: _selectedIndex,
+              height: 65.h,
+              elevation: 0,
+              backgroundColor: Colors.transparent,
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+              onDestinationSelected: (index) {
+                setState(() {
+                  _selectedIndex = index;
+                  _pageController.animateToPage(
+                    index,
+                    duration: const Duration(milliseconds: 350),
+                    curve: Curves.ease,
+                  );
+                });
+              },
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home),
+                  label: 'Home',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.warning_amber_outlined),
+                  selectedIcon: Icon(Icons.warning_amber),
+                  label: 'Expired',
+                  tooltip: '',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.block_outlined),
+                  selectedIcon: Icon(Icons.block),
+                  label: 'Inactive',
+                  tooltip: '',
+                ),
+              ],
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.warning_amber_outlined),
-              activeIcon: Icon(Icons.warning_amber),
-              label: 'Expired',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.block_outlined),
-              activeIcon: Icon(Icons.block),
-              label: 'Inactive',
-            ),
-          ],
+          ),
         ),
       ),
     );

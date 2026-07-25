@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:expressive_refresh/expressive_refresh.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:provider/provider.dart' as legacy_provider;
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -156,9 +157,6 @@ class _PaginatedAnalyticsPageState extends ConsumerState<PaginatedAnalyticsPage>
           child: StatefulBuilder(
             builder: (builderContext, setDialogState) {
               return AlertDialog(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10.w),
-                ),
                 title: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -683,195 +681,194 @@ LIONS GYM''';
 
     final imageUrl = member.imageUrl;
 
-    return Container(
+    return Card(
       margin: EdgeInsets.only(bottom: 10.h),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(6.w),
-        border: Border.all(color: Colors.grey[300]!),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          InkWell(
-            onTap: () {
-              final ids = {..._expandedIds.value};
-              if (ids.contains(member.id)) {
-                ids.remove(member.id);
-              } else {
-                ids.add(member.id);
-              }
-              _expandedIds.value = ids;
-            },
-            child: Padding(
-              padding: EdgeInsets.all(12.w),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 60.w,
-                    height: 60.w,
-                    child: ClipOval(
-                      child: imageUrl != null
-                          ? CachedNetworkImage(
-                              imageUrl: imageUrl,
-                              maxWidthDiskCache: 200,
-                              maxHeightDiskCache: 200,
-                              memCacheWidth: 200,
-                              memCacheHeight: 200,
-                              fit: BoxFit.cover,
-                              fadeInDuration: const Duration(milliseconds: 200),
-                              placeholder: (context, url) =>
-                                  _buildInitialsAvatar(member.name),
-                              errorWidget: (context, url, error) {
-                                debugPrint(
-                                  '⚠️ Failed to load analytics image: $url - Error: $error',
-                                );
-                                return _buildInitialsAvatar(member.name);
-                              },
-                            )
-                          : Container(
-                              color: Colors.red[50],
-                              child: Center(
-                                child: Text(
-                                  member.name.isNotEmpty
-                                      ? member.name[0].toUpperCase()
-                                      : '?',
-                                  style: TextStyle(
-                                    color: Colors.red[700],
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 14.sp,
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InkWell(
+              onTap: () {
+                final ids = {..._expandedIds.value};
+                if (ids.contains(member.id)) {
+                  ids.remove(member.id);
+                } else {
+                  ids.add(member.id);
+                }
+                _expandedIds.value = ids;
+              },
+              child: Padding(
+                padding: EdgeInsets.all(12.w),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 60.w,
+                      height: 60.w,
+                      child: ClipOval(
+                        child: imageUrl != null
+                            ? CachedNetworkImage(
+                                imageUrl: imageUrl,
+                                maxWidthDiskCache: 200,
+                                maxHeightDiskCache: 200,
+                                memCacheWidth: 200,
+                                memCacheHeight: 200,
+                                fit: BoxFit.cover,
+                                fadeInDuration: const Duration(milliseconds: 200),
+                                placeholder: (context, url) =>
+                                    _buildInitialsAvatar(member.name),
+                                errorWidget: (context, url, error) {
+                                  debugPrint(
+                                    '⚠️ Failed to load analytics image: $url - Error: $error',
+                                  );
+                                  return _buildInitialsAvatar(member.name);
+                                },
+                              )
+                            : Container(
+                                color: Colors.red[50],
+                                child: Center(
+                                  child: Text(
+                                    member.name.isNotEmpty
+                                        ? member.name[0].toUpperCase()
+                                        : '?',
+                                    style: TextStyle(
+                                      color: Colors.red[700],
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 14.sp,
+                                    ),
                                   ),
                                 ),
                               ),
+                      ),
+                    ),
+                    SizedBox(width: 10.w),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            member.name,
+                            style: TextStyle(
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.black87,
                             ),
+                          ),
+                          SizedBox(height: 2.h),
+                          Text(
+                            'Plan: $planName',
+                            style: TextStyle(
+                              fontSize: 12.sp,
+                              color: Colors.grey[600],
+                            ),
+                          ),
+                          SizedBox(height: 2.h),
+                          Text(
+                            'Expired: $daysExpired days ago',
+                            style: TextStyle(
+                              fontSize: 11.sp,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.red[700],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  SizedBox(width: 10.w),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          member.name,
-                          style: TextStyle(
-                            fontSize: 14.sp,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.black87,
+                        IconButton(
+                          icon: Icon(Icons.payment_outlined, size: 18.w),
+                          color: Colors.black54,
+                          tooltip: 'Update Payment',
+                          padding: EdgeInsets.zero,
+                          constraints: BoxConstraints(),
+                          onPressed: () => _showPaymentDialog(context, member),
+                        ),
+                        if (member.contactNumber.isNotEmpty) ...[
+                          SizedBox(width: 6.w),
+                          IconButton(
+                            icon: Icon(Icons.chat, size: 18.w),
+                            color: Colors.green[700],
+                            tooltip: 'WhatsApp',
+                            padding: EdgeInsets.zero,
+                            constraints: BoxConstraints(),
+                            onPressed: () => _sendWhatsApp(member),
+                          ),
+                          SizedBox(width: 6.w),
+                          IconButton(
+                            icon: Icon(Icons.message_outlined, size: 18.w),
+                            color: Colors.blue[700],
+                            tooltip: 'SMS',
+                            padding: EdgeInsets.zero,
+                            constraints: BoxConstraints(),
+                            onPressed: () => _sendSms(member),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (isExpanded) ...[
+              SizedBox(height: 10.h),
+              Divider(color: Colors.grey[300], height: 1.h),
+              SizedBox(height: 10.h),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 12.w),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildInfoItem(
+                            'Membership Fee',
+                            '₹${member.membershipFees.toStringAsFixed(0)}',
+                            Colors.black87,
                           ),
                         ),
-                        SizedBox(height: 2.h),
-                        Text(
-                          'Plan: $planName',
-                          style: TextStyle(
-                            fontSize: 12.sp,
-                            color: Colors.grey[600],
-                          ),
-                        ),
-                        SizedBox(height: 2.h),
-                        Text(
-                          'Expired: $daysExpired days ago',
-                          style: TextStyle(
-                            fontSize: 11.sp,
-                            fontWeight: FontWeight.w500,
-                            color: Colors.red[700],
+                        Expanded(
+                          child: _buildInfoItem(
+                            'Days Expired',
+                            '$daysExpired days',
+                            Colors.red[700]!,
                           ),
                         ),
                       ],
                     ),
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: Icon(Icons.payment_outlined, size: 18.w),
-                        color: Colors.black54,
-                        tooltip: 'Update Payment',
-                        padding: EdgeInsets.zero,
-                        constraints: BoxConstraints(),
-                        onPressed: () => _showPaymentDialog(context, member),
-                      ),
-                      if (member.contactNumber.isNotEmpty) ...[
-                        SizedBox(width: 6.w),
-                        IconButton(
-                          icon: Icon(Icons.chat, size: 18.w),
-                          color: Colors.green[700],
-                          tooltip: 'WhatsApp',
-                          padding: EdgeInsets.zero,
-                          constraints: BoxConstraints(),
-                          onPressed: () => _sendWhatsApp(member),
+                    SizedBox(height: 6.h),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildInfoItem(
+                            'Expired On',
+                            expiryDate != null
+                                ? _dateFormatter.format(expiryDate)
+                                : 'N/A',
+                            Colors.grey[700]!,
+                          ),
                         ),
-                        SizedBox(width: 6.w),
-                        IconButton(
-                          icon: Icon(Icons.message_outlined, size: 18.w),
-                          color: Colors.blue[700],
-                          tooltip: 'SMS',
-                          padding: EdgeInsets.zero,
-                          constraints: BoxConstraints(),
-                          onPressed: () => _sendSms(member),
+                        Expanded(
+                          child: _buildInfoItem(
+                            'Contact',
+                            member.contactNumber.isNotEmpty
+                                ? member.contactNumber
+                                : 'N/A',
+                            Colors.grey[700]!,
+                          ),
                         ),
                       ],
-                    ],
-                  ),
-                ],
+                    ),
+                    SizedBox(height: 12.h),
+                  ],
+                ),
               ),
-            ),
-          ),
-          if (isExpanded) ...[
-            SizedBox(height: 10.h),
-            Divider(color: Colors.grey[300], height: 1.h),
-            SizedBox(height: 10.h),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 12.w),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildInfoItem(
-                          'Membership Fee',
-                          '₹${member.membershipFees.toStringAsFixed(0)}',
-                          Colors.black87,
-                        ),
-                      ),
-                      Expanded(
-                        child: _buildInfoItem(
-                          'Days Expired',
-                          '$daysExpired days',
-                          Colors.red[700]!,
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 6.h),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildInfoItem(
-                          'Expired On',
-                          expiryDate != null
-                              ? _dateFormatter.format(expiryDate)
-                              : 'N/A',
-                          Colors.grey[700]!,
-                        ),
-                      ),
-                      Expanded(
-                        child: _buildInfoItem(
-                          'Contact',
-                          member.contactNumber.isNotEmpty
-                              ? member.contactNumber
-                              : 'N/A',
-                          Colors.grey[700]!,
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 12.h),
-                ],
-              ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -899,36 +896,36 @@ LIONS GYM''';
 
   Widget _buildFilterChip(ExpiryRange range) {
     final isSelected = _selectedRange == range;
-    return InkWell(
-      onTap: () {
-        setState(() {
-          _selectedRange = range;
-        });
-        // ✅ Trigger pagination reset
-        context.read<MemberViewModel>().resetExpiredPagination(
-          search: _searchQuery,
-          range: range,
-        );
+    return ChoiceChip(
+      label: Text(range.label),
+      selected: isSelected,
+      onSelected: (selected) {
+        if (selected) {
+          setState(() {
+            _selectedRange = range;
+          });
+          // ✅ Trigger pagination reset
+          context.read<MemberViewModel>().resetExpiredPagination(
+            search: _searchQuery,
+            range: range,
+          );
+        }
       },
-      borderRadius: BorderRadius.circular(16.w),
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
-        decoration: BoxDecoration(
-          color: isSelected ? Colors.black87 : Colors.grey[100],
-          borderRadius: BorderRadius.circular(16.w),
-          border: Border.all(
-            color: isSelected ? Colors.black87 : Colors.grey[300]!,
-          ),
-        ),
-        child: Text(
-          range.label,
-          style: TextStyle(
-            fontSize: 11.sp,
-            fontWeight: FontWeight.w500,
-            color: isSelected ? Colors.white : Colors.black87,
-          ),
+      labelStyle: TextStyle(
+        fontSize: 11.sp,
+        fontWeight: FontWeight.w500,
+        color: isSelected ? Colors.white : Colors.black87,
+      ),
+      backgroundColor: Colors.grey[100],
+      selectedColor: const Color(0xFF1E293B),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20.w),
+        side: BorderSide(
+          color: isSelected ? const Color(0xFF1E293B) : Colors.grey[300]!,
+          width: 1,
         ),
       ),
+      showCheckmark: false,
     );
   }
 
@@ -937,9 +934,8 @@ LIONS GYM''';
     return legacy_provider.Consumer<MemberViewModel>(
       builder: (context, viewModel, child) {
         if (!viewModel.isUploadComplete) {
-          return Scaffold(
-            backgroundColor: Colors.grey,
-            body: Center(child: CircularProgressIndicator(strokeWidth: 2.w)),
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
           );
         }
 
@@ -985,13 +981,10 @@ LIONS GYM''';
                     },
                   )
                 : Text("Expired Members", style: TextStyle(fontSize: 16.sp)),
-            backgroundColor: Colors.white,
-            foregroundColor: Colors.black87,
-            elevation: 0,
             centerTitle: false,
             bottom: PreferredSize(
               preferredSize: Size.fromHeight(1.h),
-              child: Container(height: 1.h, color: Colors.grey[300]),
+              child: Divider(height: 1.h, thickness: 1.h, color: Colors.grey[100]),
             ),
             actions: [
               IconButton(
@@ -1084,14 +1077,13 @@ LIONS GYM''';
               ),
               Expanded(
                 child: viewModel.isLoading
-                    ? Center(
-                        child: CircularProgressIndicator(
-                          color: Colors.black87,
-                          strokeWidth: 2.w,
-                        ),
+                    ? const Center(
+                        child: CircularProgressIndicator(),
                       )
                     : filteredMembers.isEmpty
-                    ? RefreshIndicator(
+                    ? ExpressiveRefreshIndicator(
+                        color: Theme.of(context).colorScheme.primary,
+                        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                         onRefresh: () async => await viewModel.reloadMembers(),
                         child: ListView(
                           children: [
@@ -1133,7 +1125,9 @@ LIONS GYM''';
                           ],
                         ),
                       )
-                    : RefreshIndicator(
+                    : ExpressiveRefreshIndicator(
+                        color: Theme.of(context).colorScheme.primary,
+                        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                         onRefresh: () async {
                           await viewModel.reloadMembers();
                           viewModel.resetExpiredPagination(
@@ -1168,10 +1162,7 @@ LIONS GYM''';
                                     return Padding(
                                       padding: EdgeInsets.all(16.w),
                                       child: Center(
-                                        child: CircularProgressIndicator(
-                                          color: Colors.black87,
-                                          strokeWidth: 2.w,
-                                        ),
+                                        child: const CircularProgressIndicator(),
                                       ),
                                     );
                                   }

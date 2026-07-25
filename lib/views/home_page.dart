@@ -1,10 +1,12 @@
 import 'member_widget.dart';
 import 'package:flutter/material.dart';
+import 'package:expressive_refresh/expressive_refresh.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:provider/provider.dart' as legacy_provider;
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 import 'package:shimmer/shimmer.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:animations/animations.dart';
 import '../viewmodels/member_viewmodel.dart';
 import '../views/member_detail_page.dart';
 import '../views/add_edit_member_page.dart';
@@ -188,27 +190,21 @@ class _HomePageState extends ConsumerState<HomePage>
     return Scaffold(
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
-        title: Text(
-          'Lions Gyms',
-          style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.w600),
-        ),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
-        elevation: 0,
+        title: const Text('Lions Gyms'),
         bottom: PreferredSize(
           preferredSize: Size.fromHeight(1.h),
-          child: Container(height: 1.h, color: Colors.grey[300]),
+          child: Divider(height: 1.h, thickness: 1.h, color: Colors.grey[100]),
         ),
         actions: [
           legacy_provider.Consumer<MemberViewModel>(
             builder: (context, viewModel, child) {
-              final user = FirebaseAuth.instance.currentUser;
+              final sbUser = sb.Supabase.instance.client.auth.currentUser;
               return PopupMenuButton<String>(
                 icon: Icon(Icons.more_vert, size: 20.w),
                 onSelected: (value) async {
                   switch (value) {
                     case 'profile':
-                      _showUserProfile(context, user);
+                      _showUserProfile(context, sbUser);
                       break;
                     case 'clear':
                       viewModel.clearFilters();
@@ -237,7 +233,7 @@ class _HomePageState extends ConsumerState<HomePage>
                   }
                 },
                 itemBuilder: (context) =>
-                    _buildPopupMenuItems(context, user, viewModel),
+                    _buildPopupMenuItems(context, sbUser, viewModel),
               );
             },
           ),
@@ -277,7 +273,9 @@ class _HomePageState extends ConsumerState<HomePage>
                   ),
                   _buildFilters(context),
                   Expanded(
-                    child: RefreshIndicator(
+                    child: ExpressiveRefreshIndicator(
+                      color: Theme.of(context).colorScheme.primary,
+                      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest, // fallback compatibility
                       onRefresh: () async {
                         final viewModel = context.read<MemberViewModel>();
                         await viewModel.reloadMembers();
@@ -315,20 +313,29 @@ class _HomePageState extends ConsumerState<HomePage>
 
                           final student = displayedMembers[index];
                           return RepaintBoundary(
-                            child: MemberCardWidget(
-                              key: ValueKey(student.id),
-                              student: student,
-                              onViewDetails: () {
-                                FocusManager.instance.primaryFocus?.unfocus();
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => MemberDetailPage(
-                                      studentId: student.id,
-                                    ),
-                                  ),
-                                );
-                              },
+                            child: Padding(
+                              padding: EdgeInsets.only(bottom: 10.h),
+                              child: OpenContainer(
+                                transitionType: ContainerTransitionType.fadeThrough,
+                                closedColor: Colors.white,
+                                closedElevation: 2.0,
+                                closedShape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16.w),
+                                  side: BorderSide(color: Colors.grey[200]!, width: 1),
+                                ),
+                                openElevation: 0.0,
+                                openBuilder: (context, _) => MemberDetailPage(
+                                  studentId: student.id,
+                                ),
+                                tappable: true,
+                                closedBuilder: (context, openContainer) {
+                                  return MemberCardWidget(
+                                    key: ValueKey(student.id),
+                                    student: student,
+                                    onViewDetails: openContainer,
+                                  );
+                                },
+                              ),
                             ),
                           );
                         },
@@ -339,17 +346,29 @@ class _HomePageState extends ConsumerState<HomePage>
               );
             },
           ),
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: Colors.black87,
-        foregroundColor: Colors.white,
-        onPressed: () async {
-          FocusManager.instance.primaryFocus?.unfocus();
-          await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const AddEditMemberPage()),
+      floatingActionButton: OpenContainer(
+        transitionType: ContainerTransitionType.fade,
+        openBuilder: (context, _) => const AddEditMemberPage(),
+        closedElevation: 6.0,
+        closedShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16.w),
+        ),
+        closedColor: const Color(0xFF1E293B),
+        closedBuilder: (context, openContainer) {
+          return SizedBox(
+            height: 56.w,
+            width: 56.w,
+            child: FloatingActionButton(
+              onPressed: () {
+                FocusManager.instance.primaryFocus?.unfocus();
+                openContainer();
+              },
+              elevation: 0,
+              backgroundColor: Colors.transparent,
+              child: Icon(Icons.add, size: 24.w, color: Colors.white),
+            ),
           );
         },
-        child: Icon(Icons.add, size: 24.w),
       ),
     );
   }
@@ -494,7 +513,7 @@ class _HomePageState extends ConsumerState<HomePage>
 
   List<PopupMenuEntry<String>> _buildPopupMenuItems(
     BuildContext context,
-    User? user,
+    sb.User? user,
     MemberViewModel viewModel,
   ) {
     return [
@@ -648,15 +667,20 @@ class _HomePageState extends ConsumerState<HomePage>
     return Container(
       color: Colors.white,
       padding: EdgeInsets.fromLTRB(12.w, 6.h, 12.w, 12.h),
-      child: TextField(
+      child: SearchBar(
         controller: _searchController,
         focusNode: _searchFocusNode,
-        decoration: InputDecoration(
-          hintText: 'Search members...',
-          hintStyle: TextStyle(color: Colors.grey[400], fontSize: 13.sp),
-          prefixIcon: Icon(Icons.search, color: Colors.grey[400], size: 18.w),
-          suffixIcon: _searchController.text.isNotEmpty
-              ? IconButton(
+        hintText: 'Search members...',
+        hintStyle: WidgetStateProperty.all(
+          TextStyle(color: Colors.grey[400], fontSize: 13.sp),
+        ),
+        textStyle: WidgetStateProperty.all(
+          TextStyle(fontSize: 13.sp, color: Colors.black87),
+        ),
+        leading: Icon(Icons.search, color: Colors.grey[400], size: 18.w),
+        trailing: _searchController.text.isNotEmpty
+            ? [
+                IconButton(
                   icon: Icon(Icons.clear, size: 18.w),
                   onPressed: () {
                     _searchController.clear();
@@ -664,14 +688,21 @@ class _HomePageState extends ConsumerState<HomePage>
                     vm.setSearchQuery('');
                   },
                 )
-              : null,
-          filled: true,
-          fillColor: Colors.grey[100],
-          contentPadding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(6.w),
-            borderSide: BorderSide.none,
+              ]
+            : null,
+        elevation: WidgetStateProperty.all(0),
+        backgroundColor: WidgetStateProperty.all(Colors.grey[100]),
+        shape: WidgetStateProperty.all(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28.w),
           ),
+        ),
+        padding: WidgetStateProperty.all(
+          EdgeInsets.symmetric(horizontal: 12.w),
+        ),
+        constraints: BoxConstraints(
+          minHeight: 44.h,
+          maxHeight: 44.h,
         ),
         onChanged: (value) {
           _debounceTimer?.cancel();
@@ -715,7 +746,7 @@ class _HomePageState extends ConsumerState<HomePage>
     }
   }
 
-  void _showUserProfile(BuildContext context, User? user) {
+  void _showUserProfile(BuildContext context, sb.User? user) {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
@@ -730,7 +761,7 @@ class _HomePageState extends ConsumerState<HomePage>
             ),
             SizedBox(height: 6.h),
             Text(
-              'UID: ${user?.uid ?? ""}',
+              'UID: ${user?.id ?? ""}',
               style: TextStyle(fontSize: 11.sp, color: Colors.grey[600]),
             ),
             SizedBox(height: 12.h),
@@ -799,6 +830,7 @@ class _HomePageState extends ConsumerState<HomePage>
 
     if (confirm == true) {
       await firebaseService.signOut();
+      await sb.Supabase.instance.client.auth.signOut();
       if (mounted) {
         Navigator.pushAndRemoveUntil(
           context,

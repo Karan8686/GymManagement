@@ -233,6 +233,7 @@ class Member {
     DateTime? joiningDate,
     DateTime? membershipExpiryDate,
     DateTime? paymentDate,
+    bool clearPaymentDate = false,
     Map<String, dynamic>? rawData,
   }) {
     return Member(
@@ -242,7 +243,7 @@ class Member {
       membershipFees: membershipFees ?? this.membershipFees,
       joiningDate: joiningDate ?? this.joiningDate,
       membershipExpiryDate: membershipExpiryDate ?? this.membershipExpiryDate,
-      paymentDate: paymentDate ?? this.paymentDate,
+      paymentDate: clearPaymentDate ? null : (paymentDate ?? this.paymentDate),
       rawData: rawData ?? this.data,
     );
   }

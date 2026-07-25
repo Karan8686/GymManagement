@@ -1,14 +1,26 @@
+import 'dart:io' show Platform;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 class FirebaseService {
   final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
+  late final GoogleSignIn _googleSignIn;
 
-  final GoogleSignIn _googleSignIn = GoogleSignIn(
-    serverClientId:
-        '869179861968-ooe584qgq2u2c0jkua1gjdmd53fpofea.apps.googleusercontent.com',
-    scopes: ['email', 'profile'],
-  );
+  FirebaseService() {
+    _googleSignIn = Platform.isIOS
+        ? GoogleSignIn(
+            clientId:
+                '869179861968-hvjrh9u6vvgkvg2hipi2mknofbqt4bo3.apps.googleusercontent.com',
+            serverClientId:
+                '869179861968-ooe584qgq2u2c0jkua1gjdmd53fpofea.apps.googleusercontent.com',
+            scopes: ['email', 'profile'],
+          )
+        : GoogleSignIn(
+            serverClientId:
+                '869179861968-ooe584qgq2u2c0jkua1gjdmd53fpofea.apps.googleusercontent.com',
+            scopes: ['email', 'profile'],
+          );
+  }
 
   Future<UserCredential> signInWithGoogle() async {
     try {

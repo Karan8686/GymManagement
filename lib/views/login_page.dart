@@ -78,21 +78,17 @@ class _LoginPageState extends State<LoginPage> {
 
                 // App Logo
                 Container(
-                  width: 120,
-                  height: 120,
+                  width: 100,
+                  height: 100,
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.grey[300]!, width: 2),
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(24),
                   ),
-                  child: ClipOval(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Icon(
-                        Icons.fitness_center_rounded,
-                        size: 80,
-                        color: Colors.grey.shade700,
-                      ),
+                  child: Center(
+                    child: Icon(
+                      Icons.fitness_center_rounded,
+                      size: 50,
+                      color: Theme.of(context).colorScheme.onPrimaryContainer,
                     ),
                   ),
                 ),
@@ -158,8 +154,8 @@ class _LoginPageState extends State<LoginPage> {
                 // Google Sign-In Button
                 SizedBox(
                   width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton.icon(
+                  height: 50,
+                  child: FilledButton.icon(
                     onPressed: _isLoading ? null : _signInWithGoogle,
                     icon: _isLoading
                         ? const SizedBox(
@@ -180,64 +176,62 @@ class _LoginPageState extends State<LoginPage> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.black87,
-                      foregroundColor: Colors.white,
+                    style: FilledButton.styleFrom(
                       elevation: 0,
-                      disabledBackgroundColor: Colors.grey[400],
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
+                      shape: const StadiumBorder(),
                     ),
                   ),
                 ),
                 const SizedBox(height: 48),
 
                 // Features List
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: Colors.grey[50],
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.grey[200]!),
+                Card(
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(color: Colors.grey[100]!),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Features',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.grey[700],
-                          letterSpacing: 0.5,
+                  color: Colors.white,
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Features',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.grey[700],
+                            letterSpacing: 0.5,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 20),
-                      _buildFeatureItem(
-                        Icons.upload_file_outlined,
-                        'Upload Excel Files',
-                        'Import member data from .xlsx files',
-                      ),
-                      const SizedBox(height: 16),
-                      _buildFeatureItem(
-                        Icons.search,
-                        'Search & Filter',
-                        'Find members by name, phone, or plan',
-                      ),
-                      const SizedBox(height: 16),
-                      _buildFeatureItem(
-                        Icons.edit_outlined,
-                        'Manage Members',
-                        'Add, edit, or renew memberships',
-                      ),
-                      const SizedBox(height: 16),
-                      _buildFeatureItem(
-                        Icons.cloud_sync_outlined,
-                        'Cloud Sync',
-                        'Your data is automatically backed up',
-                      ),
-                    ],
+                        const SizedBox(height: 20),
+                        _buildFeatureItem(
+                          Icons.upload_file_outlined,
+                          'Upload Excel Files',
+                          'Import member data from .xlsx files',
+                        ),
+                        const SizedBox(height: 16),
+                        _buildFeatureItem(
+                          Icons.search,
+                          'Search & Filter',
+                          'Find members by name, phone, or plan',
+                        ),
+                        const SizedBox(height: 16),
+                        _buildFeatureItem(
+                          Icons.edit_outlined,
+                          'Manage Members',
+                          'Add, edit, or renew memberships',
+                        ),
+                        const SizedBox(height: 16),
+                        _buildFeatureItem(
+                          Icons.cloud_sync_outlined,
+                          'Cloud Sync',
+                          'Your data is automatically backed up',
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 40),
@@ -256,10 +250,14 @@ class _LoginPageState extends State<LoginPage> {
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: Colors.grey[200],
-            borderRadius: BorderRadius.circular(8),
+            color: Theme.of(context).colorScheme.secondaryContainer,
+            borderRadius: BorderRadius.circular(10),
           ),
-          child: Icon(icon, color: Colors.black87, size: 20),
+          child: Icon(
+            icon,
+            color: Theme.of(context).colorScheme.onSecondaryContainer,
+            size: 20,
+          ),
         ),
         const SizedBox(width: 16),
         Expanded(

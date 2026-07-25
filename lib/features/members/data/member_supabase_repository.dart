@@ -229,7 +229,7 @@ class MemberSupabaseRepository implements MemberRepository {
       for (var i = 0; i < payloads.length; i += batchSize) {
         final end = (i + batchSize < payloads.length) ? i + batchSize : payloads.length;
         final batch = payloads.sublist(i, end);
-        await _client.from(_tableName).upsert(batch);
+        await _client.from(_tableName).upsert(batch, onConflict: 'sr_no');
       }
 
       Logger.i('SupabaseRepo', 'Bulk upserted ${members.length} members into Supabase');

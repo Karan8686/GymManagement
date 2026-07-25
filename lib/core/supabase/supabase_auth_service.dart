@@ -1,14 +1,27 @@
+import 'dart:io' show Platform;
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SupabaseAuthService {
   final SupabaseClient _client = Supabase.instance.client;
 
-  final GoogleSignIn _googleSignIn = GoogleSignIn(
-    serverClientId:
-        '869179861968-ooe584qgq2u2c0jkua1gjdmd53fpofea.apps.googleusercontent.com',
-    scopes: ['email', 'profile'],
-  );
+  late final GoogleSignIn _googleSignIn;
+
+  SupabaseAuthService() {
+    _googleSignIn = Platform.isIOS
+        ? GoogleSignIn(
+            clientId:
+                '869179861968-hvjrh9u6vvgkvg2hipi2mknofbqt4bo3.apps.googleusercontent.com',
+            serverClientId:
+                '869179861968-ooe584qgq2u2c0jkua1gjdmd53fpofea.apps.googleusercontent.com',
+            scopes: ['email', 'profile'],
+          )
+        : GoogleSignIn(
+            serverClientId:
+                '869179861968-ooe584qgq2u2c0jkua1gjdmd53fpofea.apps.googleusercontent.com',
+            scopes: ['email', 'profile'],
+          );
+  }
 
   /// Sign in using Google OAuth via Supabase Auth
   Future<AuthResponse> signInWithGoogle() async {
