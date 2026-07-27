@@ -4,6 +4,7 @@ import 'membership_history.dart';
 
 abstract class MemberRepository {
   Future<Result<List<MemberModel>>> fetchAllMembers();
+  Future<Result<List<MemberModel>>> fetchMembersRange(int offset, int limit);
   Stream<List<MemberModel>> streamMembers();
   Future<Result<MemberModel>> addMember(MemberModel member);
   Future<Result<MemberModel>> updateMember(MemberModel member);

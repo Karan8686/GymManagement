@@ -43,6 +43,30 @@ class MemberSupabaseRepository implements MemberRepository {
   }
 
   @override
+  Future<Result<List<MemberModel>>> fetchMembersRange(int offset, int limit) async {
+    try {
+      Logger.d('SupabaseRepo', 'Fetching range ($offset to ${offset + limit - 1}) from $_tableName');
+      final response = await _client
+          .from(_tableName)
+          .select()
+          .order('created_at', ascending: false)
+          .range(offset, offset + limit - 1);
+
+      final members = (response as List)
+          .map((json) => MemberModel.fromSupabase(json as Map<String, dynamic>))
+          .toList();
+
+      return Result.success(members);
+    } on PostgrestException catch (e) {
+      Logger.e('SupabaseRepo', 'PostgrestException fetching members range', e);
+      return Result.failure(Failure(message: e.message, code: e.code, originalException: e));
+    } catch (e) {
+      Logger.e('SupabaseRepo', 'Unexpected error fetching members range', e);
+      return Result.failure(Failure(message: e.toString(), originalException: e));
+    }
+  }
+
+  @override
   Stream<List<MemberModel>> streamMembers() {
     Logger.d('SupabaseRepo', 'Listening to realtime changes on $_tableName');
     return _client
@@ -111,17 +135,26 @@ class MemberSupabaseRepository implements MemberRepository {
       final updated = MemberModel.fromSupabase(response);
       Logger.i('SupabaseRepo', 'Updated member: ${updated.name}');
 
-      // Auto-stack membership history entry when dates exist
+      // Auto-stack membership history entry when dates exist and no duplicate entry is present
       if (updated.joiningDate != null && updated.membershipExpiryDate != null) {
-        await addMembershipHistory(MembershipHistoryModel(
-          id: '',
-          memberId: updated.id,
-          startDate: updated.joiningDate!,
-          endDate: updated.membershipExpiryDate!,
-          paymentDate: updated.paymentDate,
-          membershipFees: updated.membershipFees,
-          planName: 'Membership Renewal / Update',
-        ));
+        final existingHistory = await fetchMembershipHistory(updated.id);
+        final historyList = existingHistory.dataOrNull ?? [];
+        final isDuplicate = historyList.any((h) =>
+            h.startDate == updated.joiningDate &&
+            h.endDate == updated.membershipExpiryDate &&
+            h.paymentDate == updated.paymentDate);
+
+        if (!isDuplicate) {
+          await addMembershipHistory(MembershipHistoryModel(
+            id: '',
+            memberId: updated.id,
+            startDate: updated.joiningDate!,
+            endDate: updated.membershipExpiryDate!,
+            paymentDate: updated.paymentDate,
+            membershipFees: updated.membershipFees,
+            planName: 'Membership Renewal',
+          ));
+        }
       }
 
       return Result.success(updated);

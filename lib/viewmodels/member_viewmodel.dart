@@ -69,8 +69,11 @@ class MemberViewModel extends ChangeNotifier {
   bool get hasMoreExpiredMembers => _hasMoreExpiredMembers;
   bool get hasMoreInactiveMembers => _hasMoreInactiveMembers;
 
-  // ✅ Sorted for HomePage
+  // Cache sorted list to avoid O(N log N) sorting on every build frame
+  List<Member>? _cachedSortedMembers;
+
   List<Member> get sortedMembers {
+    if (_cachedSortedMembers != null) return _cachedSortedMembers!;
     final now = DateTime.now();
     final list = List<Member>.from(_filteredMembers);
     list.sort((a, b) {
@@ -78,8 +81,18 @@ class MemberViewModel extends ChangeNotifier {
       final bDays = b.membershipExpiryDate?.difference(now).inDays ?? -999999;
       return bDays.compareTo(aDays);
     });
+    _cachedSortedMembers = list;
     return list;
   }
+
+  void _invalidateSortCache() {
+    _cachedSortedMembers = null;
+  }
+
+  // Pagination loading guards
+  bool _isLoadingHomeNextPage = false;
+  bool _isLoadingExpiredNextPage = false;
+  bool _isLoadingInactiveNextPage = false;
 
   // ✅ Inactive (90+ days)
   List<Member> get inactiveMembers {
@@ -169,8 +182,10 @@ class MemberViewModel extends ChangeNotifier {
     result.when(
       success: (models) {
         _members = models.map((m) => Member.fromModel(m)).toList();
-        _applyFilters();
+        _applyFilters(notify: false);
         resetHomePagination();
+        resetExpiredPagination(search: '');
+        resetInactivePagination('');
       },
       failure: (failure) {
         throw Exception(failure.message);
@@ -180,66 +195,87 @@ class MemberViewModel extends ChangeNotifier {
 
   // Pagination methods
   void loadNextHomePage() {
-    final sortedList = sortedMembers;
-    final start = _homePageIndex * _pageSize;
+    if (_isLoadingHomeNextPage) return;
+    _isLoadingHomeNextPage = true;
 
-    if (start >= sortedList.length) {
-      _hasMoreHomeMembers = false;
+    try {
+      final sortedList = sortedMembers;
+      final start = _homePageIndex * _pageSize;
+
+      if (start >= sortedList.length) {
+        _hasMoreHomeMembers = false;
+        notifyListeners();
+        return;
+      }
+
+      final end = (start + _pageSize).clamp(0, sortedList.length);
+      _displayedHomeMembers.addAll(sortedList.sublist(start, end));
+      _homePageIndex++;
+
+      if (end >= sortedList.length) {
+        _hasMoreHomeMembers = false;
+      }
+
       notifyListeners();
-      return;
+    } finally {
+      _isLoadingHomeNextPage = false;
     }
-
-    final end = (start + _pageSize).clamp(0, sortedList.length);
-    _displayedHomeMembers.addAll(sortedList.sublist(start, end));
-    _homePageIndex++;
-
-    if (end >= sortedList.length) {
-      _hasMoreHomeMembers = false;
-    }
-
-    notifyListeners();
   }
 
   void loadNextExpiredPage({required String search, ExpiryRange? range}) {
-    final expiredList = getExpiredMembers(search: search, range: range);
-    final start = _expiredPageIndex * _pageSize;
+    if (_isLoadingExpiredNextPage) return;
+    _isLoadingExpiredNextPage = true;
 
-    if (start >= expiredList.length) {
-      _hasMoreExpiredMembers = false;
+    try {
+      final expiredList = getExpiredMembers(search: search, range: range);
+      final start = _expiredPageIndex * _pageSize;
+
+      if (start >= expiredList.length) {
+        _hasMoreExpiredMembers = false;
+        notifyListeners();
+        return;
+      }
+
+      final end = (start + _pageSize).clamp(0, expiredList.length);
+      _displayedExpiredMembers.addAll(expiredList.sublist(start, end));
+      _expiredPageIndex++;
+
+      if (end >= expiredList.length) {
+        _hasMoreExpiredMembers = false;
+      }
+
       notifyListeners();
-      return;
+    } finally {
+      _isLoadingExpiredNextPage = false;
     }
-
-    final end = (start + _pageSize).clamp(0, expiredList.length);
-    _displayedExpiredMembers.addAll(expiredList.sublist(start, end));
-    _expiredPageIndex++;
-
-    if (end >= expiredList.length) {
-      _hasMoreExpiredMembers = false;
-    }
-
-    notifyListeners();
   }
 
   void loadNextInactivePage(String search) {
-    final inactiveList = filteredInactiveMembers(search);
-    final start = _inactivePageIndex * _pageSize;
+    if (_isLoadingInactiveNextPage) return;
+    _isLoadingInactiveNextPage = true;
 
-    if (start >= inactiveList.length) {
-      _hasMoreInactiveMembers = false;
+    try {
+      final inactiveList = filteredInactiveMembers(search);
+      final start = _inactivePageIndex * _pageSize;
+
+      if (start >= inactiveList.length) {
+        _hasMoreInactiveMembers = false;
+        notifyListeners();
+        return;
+      }
+
+      final end = (start + _pageSize).clamp(0, inactiveList.length);
+      _displayedInactiveMembers.addAll(inactiveList.sublist(start, end));
+      _inactivePageIndex++;
+
+      if (end >= inactiveList.length) {
+        _hasMoreInactiveMembers = false;
+      }
+
       notifyListeners();
-      return;
+    } finally {
+      _isLoadingInactiveNextPage = false;
     }
-
-    final end = (start + _pageSize).clamp(0, inactiveList.length);
-    _displayedInactiveMembers.addAll(inactiveList.sublist(start, end));
-    _inactivePageIndex++;
-
-    if (end >= inactiveList.length) {
-      _hasMoreInactiveMembers = false;
-    }
-
-    notifyListeners();
   }
 
   void resetHomePagination() {
@@ -398,11 +434,12 @@ class MemberViewModel extends ChangeNotifier {
 
   void setSearchQuery(String query) {
     _searchQuery = query;
-    _applyFilters();
+    _applyFilters(notify: false);
     resetHomePagination();
   }
 
-  void _applyFilters() {
+  void _applyFilters({bool notify = true}) {
+    _invalidateSortCache();
     if (_searchQuery.isEmpty) {
       _filteredMembers = List.from(_members);
     } else {
@@ -415,7 +452,7 @@ class MemberViewModel extends ChangeNotifier {
           )
           .toList();
     }
-    notifyListeners();
+    if (notify) notifyListeners();
   }
 
   Future<void> reloadMembers() async {

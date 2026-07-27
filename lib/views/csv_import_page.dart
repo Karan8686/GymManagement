@@ -34,7 +34,7 @@ class _CsvImportPageState extends State<CsvImportPage> {
 
   Future<void> _startImportFromUrl(String url) async {
     if (url.trim().isEmpty) {
-      Fluttertoast.showToast(msg: 'Please enter a valid Google Sheet URL');
+      Fluttertoast.showToast(msg: 'Please enter a valid Sheet URL');
       return;
     }
 
@@ -42,7 +42,7 @@ class _CsvImportPageState extends State<CsvImportPage> {
       _isImporting = true;
       _currentProgress = 0;
       _totalCount = 0;
-      _statusMessage = 'Connecting to Google Sheet...';
+      _statusMessage = 'Connecting to Sheet URL...';
     });
 
     try {
@@ -140,7 +140,7 @@ class _CsvImportPageState extends State<CsvImportPage> {
     return Scaffold(
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
-        title: const Text('Import Google Sheet / CSV Data'),
+        title: const Text('Import CSV / Spreadsheet Data'),
         backgroundColor: Colors.black87,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -173,7 +173,7 @@ class _CsvImportPageState extends State<CsvImportPage> {
                       SizedBox(width: 10.w),
                       Expanded(
                         child: Text(
-                          'Bulk Import Members to Supabase',
+                          'Bulk Import Members to Database',
                           style: TextStyle(
                             fontSize: 16.sp,
                             fontWeight: FontWeight.bold,
@@ -185,7 +185,7 @@ class _CsvImportPageState extends State<CsvImportPage> {
                   ),
                   SizedBox(height: 8.h),
                   Text(
-                    'Import all members, joining dates, expiry dates, and dynamic plan data directly into your Supabase database.',
+                    'Import all members, joining dates, expiry dates, and dynamic plan data directly into your database.',
                     style: TextStyle(fontSize: 12.sp, color: Colors.grey[600]),
                   ),
                 ],
@@ -203,12 +203,12 @@ class _CsvImportPageState extends State<CsvImportPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '1-Click Google Sheet Import',
+                      '1-Click CSV Import',
                       style: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.bold),
                     ),
                     SizedBox(height: 6.h),
                     Text(
-                      'Directly import ~2,140 member records from your connected Google Sheet.',
+                      'Directly import member records into your database.',
                       style: TextStyle(fontSize: 12.sp, color: Colors.grey[600]),
                     ),
                     SizedBox(height: 12.h),
@@ -228,7 +228,7 @@ class _CsvImportPageState extends State<CsvImportPage> {
                         ),
                         icon: const Icon(Icons.download),
                         label: Text(
-                          _isImporting ? 'Importing Data...' : 'Import Google Sheet Data Now',
+                          _isImporting ? 'Importing Data...' : 'Import Data Now',
                           style: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.w600),
                         ),
                       ),
@@ -249,14 +249,14 @@ class _CsvImportPageState extends State<CsvImportPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Or Enter Custom Google Sheet Link',
+                      'Or Enter Custom Sheet Link',
                       style: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.bold),
                     ),
                     SizedBox(height: 10.h),
                     TextField(
                       controller: _urlController,
                       decoration: InputDecoration(
-                        labelText: 'Google Sheet Link',
+                        labelText: 'Sheet URL',
                         hintText: 'https://docs.google.com/spreadsheets/d/...',
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8.w),

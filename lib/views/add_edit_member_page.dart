@@ -115,6 +115,8 @@ class _AddEditMemberPageState extends State<AddEditMemberPage> {
       } else {
         if (column == 'Sr_No') {
           initialValue = _getNextSerialNumber(viewModel).toString();
+        } else if (column == 'Start_Date' || column == 'Payment_Date') {
+          initialValue = _dateFormatter.format(DateTime.now());
         }
       }
       _controllers[column] = TextEditingController(text: initialValue);
@@ -145,8 +147,10 @@ class _AddEditMemberPageState extends State<AddEditMemberPage> {
 
   @override
   void dispose() {
-    for (var controller in _controllers.values) {
-      controller.dispose();
+    if (_controllersInitialized) {
+      for (var controller in _controllers.values) {
+        controller.dispose();
+      }
     }
     super.dispose();
   }
@@ -318,9 +322,8 @@ class _AddEditMemberPageState extends State<AddEditMemberPage> {
     final months = int.tryParse(monthsStr);
     if (months == null || months <= 0 || months > 12) return;
     try {
-      final startDate = _dateFormatter.parse(startDateStr);
-      final expiryDate = _addMonths(startDate, months);
-      final finalExpiry = expiryDate.subtract(const Duration(days: 1));
+      final startDate = Member.parseDate(startDateStr) ?? _dateFormatter.parse(startDateStr);
+      final finalExpiry = _addMonths(startDate, months).subtract(const Duration(days: 1));
       final newDueDate = _dateFormatter.format(finalExpiry);
       if (dueDateController.text != newDueDate) {
         dueDateController.text = newDueDate;
@@ -624,6 +627,11 @@ class _AddEditMemberPageState extends State<AddEditMemberPage> {
           final feeCtrl = _controllers[selectedPlan];
           if (feeCtrl != null) {
             feeCtrl.text = _feePlans[selectedPlan]!.toString();
+          }
+
+          final startCtrl = _controllers['Start_Date'];
+          if (startCtrl != null && startCtrl.text.trim().isEmpty) {
+            startCtrl.text = _dateFormatter.format(DateTime.now());
           }
 
           final monthsCtrl = _controllers['Months'];

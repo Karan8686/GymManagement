@@ -105,16 +105,6 @@ class _RenewalPageState extends State<RenewalPage> {
     return DateTime(year, month, day);
   }
 
-  String _formatPlanName(String plan) {
-    return plan
-        .replaceAll('Cardio_Weight', 'Cardio + Weight')
-        .replaceAll('Weight', 'Weight Training')
-        .replaceAll('_Month', ' (1 Month)')
-        .replaceAll('_Quarterly', ' (Quarterly)')
-        .replaceAll('_HalfYear', ' (Half-Yearly)')
-        .replaceAll('_Yearly', ' (Yearly)');
-  }
-
   Widget _buildInitialsAvatar(String name, bool isExpired) {
     final initials = name.split(' ').map((e) => e.isNotEmpty ? e[0] : '').take(2).join().toUpperCase();
     return Container(

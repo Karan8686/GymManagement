@@ -38,6 +38,7 @@ class _HomePageState extends ConsumerState<HomePage>
   late TextEditingController _searchController;
   late FocusNode _searchFocusNode;
   Timer? _debounceTimer;
+  StreamSubscription<bool>? _networkSubscription;
 
   @override
   void initState() {
@@ -70,7 +71,7 @@ class _HomePageState extends ConsumerState<HomePage>
         });
 
         Fluttertoast.showToast(
-          msg: 'Connected to Google Sheets successfully',
+          msg: 'Database connected successfully',
           backgroundColor: Colors.green,
           toastLength: Toast.LENGTH_SHORT,
         );
@@ -83,7 +84,7 @@ class _HomePageState extends ConsumerState<HomePage>
         });
 
         Fluttertoast.showToast(
-          msg: 'Failed to connect to Google Sheets: $e',
+          msg: 'Failed to connect to database: $e',
           backgroundColor: Colors.red,
           toastLength: Toast.LENGTH_LONG,
         );
@@ -94,7 +95,9 @@ class _HomePageState extends ConsumerState<HomePage>
   @override
   void dispose() {
     _searchController.dispose();
+    _searchFocusNode.dispose();
     _debounceTimer?.cancel();
+    _networkSubscription?.cancel();
     super.dispose();
   }
 
@@ -109,7 +112,7 @@ class _HomePageState extends ConsumerState<HomePage>
   }
 
   void _listenToNetworkChanges() {
-    networkService.connectionStatus.listen((isConnected) {
+    _networkSubscription = networkService.connectionStatus.listen((isConnected) {
       if (mounted) setState(() => _isNetworkConnected = isConnected);
     });
   }
@@ -316,9 +319,9 @@ class _HomePageState extends ConsumerState<HomePage>
                               return Padding(
                                 padding: EdgeInsets.all(16.w),
                                 child: Center(
-                                  child: CircularProgressIndicator(
+                                  child: RefreshProgressIndicator(
+                                    backgroundColor: const Color(0xFF131313),
                                     color: const Color(0xFFC3F400),
-                                    strokeWidth: 2.w,
                                   ),
                                 ),
                               );
@@ -534,7 +537,7 @@ class _HomePageState extends ConsumerState<HomePage>
             Icon(Icons.cloud_sync, size: 18.w),
             SizedBox(width: 10.w),
             Text(
-              'Reload from Google Sheets',
+              'Reload Data',
               style: TextStyle(fontSize: 13.sp),
             ),
           ],
@@ -589,7 +592,7 @@ class _HomePageState extends ConsumerState<HomePage>
               SizedBox(width: 6.w),
               Expanded(
                 child: Text(
-                  'Google Sheets Connected',
+                  'Database Connected',
                   style: TextStyle(
                     fontSize: 13.sp,
                     fontWeight: FontWeight.w600,
@@ -726,7 +729,7 @@ class _HomePageState extends ConsumerState<HomePage>
       if (mounted) Navigator.pop(context);
 
       Fluttertoast.showToast(
-        msg: 'Reloaded from Google Sheets',
+        msg: 'Data Reloaded Successfully',
         backgroundColor: Colors.green,
         fontSize: 13.sp,
         toastLength: Toast.LENGTH_SHORT,
@@ -776,7 +779,7 @@ class _HomePageState extends ConsumerState<HomePage>
                   SizedBox(width: 6.w),
                   Expanded(
                     child: Text(
-                      'Connected to Google Sheets',
+                      'Connected to Database',
                       style: TextStyle(
                         fontSize: 12.sp,
                         color: Colors.green[900],
@@ -854,7 +857,7 @@ class _HomePageState extends ConsumerState<HomePage>
             ),
             SizedBox(height: 6.h),
             Text(
-              'Add your first member or import your Google Sheet / CSV file to populate Supabase.',
+              'Add your first member or import CSV data to populate database.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12.sp, color: Colors.grey[600]),
             ),
@@ -877,7 +880,7 @@ class _HomePageState extends ConsumerState<HomePage>
               },
               icon: const Icon(Icons.cloud_upload_outlined),
               label: Text(
-                'Import Google Sheet / CSV Data',
+                'Import CSV Data',
                 style: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.w600),
               ),
             ),

@@ -26,6 +26,15 @@ class _InactiveMembersPageState extends ConsumerState<InactiveMembersPage> {
   final Set<String> _expandedMemberIds = {};
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      legacy_provider.Provider.of<MemberViewModel>(context, listen: false)
+          .resetInactivePagination(_searchQuery);
+    });
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
@@ -54,328 +63,6 @@ class _InactiveMembersPageState extends ConsumerState<InactiveMembersPage> {
     );
     if (renewalResult == true && context.mounted) {
       _showSnackBar(context, 'Membership renewed successfully');
-      final viewModel = legacy_provider.Provider.of<MemberViewModel>(context, listen: false);
-      await viewModel.reloadMembers();
-    }
-    return;
-
-    final amountController = TextEditingController(
-      text: member.membershipFees.toStringAsFixed(0),
-    );
-    final monthsController = TextEditingController(
-      text: member.data['Months']?.toString() ?? '1',
-    );
-
-    bool isUpdating = false;
-    bool markAsPaid = true;
-    DateTime selectedPaymentDate = DateTime.now();
-
-    DateTime selectedStartDate = member.membershipExpiryDate != null 
-        ? member.membershipExpiryDate!.add(const Duration(days: 1))
-        : DateTime.now();
-    
-    final defaultMonths = int.tryParse(member.data['Months']?.toString() ?? '1') ?? 1;
-    DateTime selectedExpiryDate = selectedStartDate.add(Duration(days: defaultMonths * 29));
-
-    final feeCols = [
-      'Weight_Month',
-      'Weight_Quarterly',
-      'Weight_HalfYear',
-      'Weight_Yearly',
-      'Cardio_Weight_Month',
-      'Cardio_Weight_Quarterly',
-      'Cardio_Weight_HalfYear',
-      'Cardio_Weight_Yearly'
-    ];
-
-    String? selectedFeeCol = feeCols.firstWhere(
-      (col) => member.data.containsKey(col) && member.data[col]?.toString().isNotEmpty == true,
-      orElse: () => feeCols.first,
-    );
-
-    final result = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) {
-        return PopScope(
-          canPop: true,
-          onPopInvokedWithResult: (didPop, result) {
-            FocusManager.instance.primaryFocus?.unfocus();
-          },
-          child: StatefulBuilder(
-            builder: (builderContext, setDialogState) {
-              return AlertDialog(
-                title: Text(
-                  'RENEW MEMBERSHIP',
-                  style: GoogleFonts.anton(letterSpacing: 1.5),
-                ),
-                content: GestureDetector(
-                  onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          member.name.toUpperCase(),
-                          style: GoogleFonts.jetBrainsMono(
-                            fontSize: 14.sp,
-                            color: const Color(0xFFC3F400),
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        SizedBox(height: 16.h),
-                        _buildLabel('SELECT FEE COLUMN'),
-                        SizedBox(height: 6.h),
-                        DropdownButtonFormField<String>(
-                          value: selectedFeeCol,
-                          dropdownColor: const Color(0xFF131313),
-                          decoration: _inputDecoration(),
-                          items: feeCols
-                              .map((col) => DropdownMenuItem(
-                                    value: col,
-                                    child: Text(col, style: TextStyle(fontSize: 13.sp)),
-                                  ))
-                              .toList(),
-                          onChanged: (value) {
-                            if (value != null) {
-                              setDialogState(() => selectedFeeCol = value);
-                            }
-                          },
-                        ),
-                        SizedBox(height: 16.h),
-                        _buildLabel('FEE AMOUNT'),
-                        SizedBox(height: 6.h),
-                        TextField(
-                          controller: amountController,
-                          decoration: _inputDecoration(
-                            hintText: 'Enter amount',
-                            prefixIcon: Icon(Icons.currency_rupee, size: 18.w, color: const Color(0xFF8E9379)),
-                          ),
-                          keyboardType: TextInputType.number,
-                          style: GoogleFonts.jetBrainsMono(fontSize: 13.sp, color: Colors.white, fontWeight: FontWeight.bold),
-                        ),
-                        SizedBox(height: 16.h),
-                        _buildLabel('MONTHS'),
-                        SizedBox(height: 6.h),
-                        TextField(
-                          controller: monthsController,
-                          decoration: _inputDecoration(
-                            hintText: 'Enter number of months',
-                            prefixIcon: Icon(Icons.calendar_month, size: 18.w, color: const Color(0xFF8E9379)),
-                          ),
-                          keyboardType: TextInputType.number,
-                          style: GoogleFonts.jetBrainsMono(fontSize: 13.sp, color: Colors.white, fontWeight: FontWeight.bold),
-                          onChanged: (value) {
-                            final months = int.tryParse(value) ?? 0;
-                            if (months > 0) {
-                              setDialogState(() {
-                                selectedExpiryDate = selectedStartDate.add(Duration(days: months * 29));
-                              });
-                            }
-                          },
-                        ),
-                        SizedBox(height: 16.h),
-                        Row(
-                          children: [
-                            Checkbox(
-                              value: markAsPaid,
-                              onChanged: (value) {
-                                setDialogState(() {
-                                  markAsPaid = value ?? true;
-                                });
-                              },
-                              activeColor: const Color(0xFFC3F400),
-                              checkColor: const Color(0xFF161E00),
-                            ),
-                            Text(
-                              'Mark as Paid',
-                              style: TextStyle(
-                                fontSize: 13.sp,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (markAsPaid) ...[
-                          SizedBox(height: 12.h),
-                          _buildDatePickerField(
-                            'Payment Date',
-                            selectedPaymentDate,
-                            Icons.payment_outlined,
-                            () async {
-                              FocusManager.instance.primaryFocus?.unfocus();
-                              await Future.delayed(const Duration(milliseconds: 100));
-                              if (!builderContext.mounted) return;
-                              final date = await showDatePicker(
-                                context: builderContext,
-                                initialDate: selectedPaymentDate,
-                                firstDate: DateTime(2020),
-                                lastDate: DateTime(2030),
-                              );
-                              if (date != null && builderContext.mounted) {
-                                setDialogState(() => selectedPaymentDate = date);
-                              }
-                            },
-                          ),
-                        ],
-                        SizedBox(height: 16.h),
-                        _buildLabel('MEMBERSHIP PERIOD'),
-                        SizedBox(height: 4.h),
-                        Text(
-                          'Starts day after old expiry date.',
-                          style: TextStyle(
-                            fontSize: 11.sp,
-                            color: const Color(0xFF8E9379),
-                          ),
-                        ),
-                        SizedBox(height: 8.h),
-                        _buildDatePickerField(
-                          'Start Date',
-                          selectedStartDate,
-                          Icons.start,
-                          () async {
-                            FocusManager.instance.primaryFocus?.unfocus();
-                            await Future.delayed(const Duration(milliseconds: 100));
-                            if (!builderContext.mounted) return;
-                            final date = await showDatePicker(
-                              context: builderContext,
-                              initialDate: selectedStartDate,
-                              firstDate: DateTime(2020),
-                              lastDate: DateTime(2030),
-                            );
-                            if (date != null && builderContext.mounted) {
-                              setDialogState(() {
-                                selectedStartDate = date;
-                                final months = int.tryParse(monthsController.text) ?? 1;
-                                selectedExpiryDate = selectedStartDate.add(Duration(days: months * 29));
-                              });
-                            }
-                          },
-                        ),
-                        SizedBox(height: 12.h),
-                        _buildDatePickerField(
-                          'Expiry Date',
-                          selectedExpiryDate,
-                          Icons.event_busy,
-                          () async {
-                            FocusManager.instance.primaryFocus?.unfocus();
-                            await Future.delayed(const Duration(milliseconds: 100));
-                            if (!builderContext.mounted) return;
-                            final expiryFirstDate = selectedStartDate.isBefore(DateTime(2020)) ? DateTime(2020) : selectedStartDate;
-                            final date = await showDatePicker(
-                              context: builderContext,
-                              initialDate: selectedExpiryDate.isBefore(expiryFirstDate) ? expiryFirstDate : selectedExpiryDate,
-                              firstDate: expiryFirstDate,
-                              lastDate: DateTime(2030),
-                            );
-                            if (date != null && builderContext.mounted) {
-                              setDialogState(() => selectedExpiryDate = date);
-                            }
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () async {
-                      FocusManager.instance.primaryFocus?.unfocus();
-                      await Future.delayed(const Duration(milliseconds: 100));
-                      if (dialogContext.mounted) {
-                        Navigator.of(dialogContext).pop(false);
-                      }
-                    },
-                    child: Text(
-                      'CANCEL',
-                      style: GoogleFonts.anton(color: Colors.white70, fontSize: 14.sp),
-                    ),
-                  ),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: isUpdating ? Colors.grey[800] : const Color(0xFFC3F400),
-                      foregroundColor: const Color(0xFF161E00),
-                      padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 10.h),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(4.w),
-                      ),
-                    ),
-                    onPressed: isUpdating ? null : () async {
-                      FocusManager.instance.primaryFocus?.unfocus();
-                      if (amountController.text.isEmpty) {
-                        _showSnackBar(builderContext, 'Please enter the amount', isError: true);
-                        return;
-                      }
-                      setDialogState(() => isUpdating = true);
-
-                      try {
-                        final updatedData = Map<String, dynamic>.from(member.data);
-                        if (selectedFeeCol != null && selectedFeeCol!.isNotEmpty) {
-                          updatedData[selectedFeeCol!] = amountController.text;
-                        }
-                        if (monthsController.text.isNotEmpty) {
-                          updatedData['Months'] = monthsController.text;
-                        }
-                        updatedData['Start_Date'] = _dateFormatter.format(selectedStartDate);
-                        updatedData['Expiery Date'] = _dateFormatter.format(selectedExpiryDate);
-                        if (markAsPaid) {
-                          updatedData['Payment_Date'] = _dateFormatter.format(selectedPaymentDate);
-                        } else {
-                          updatedData['Payment_Date'] = '';
-                        }
-
-                        final updatedMember = member.copyWith(
-                          rawData: updatedData,
-                          joiningDate: selectedStartDate,
-                          membershipExpiryDate: selectedExpiryDate,
-                          paymentDate: markAsPaid ? selectedPaymentDate : null,
-                          clearPaymentDate: !markAsPaid,
-                        );
-
-                        final viewModel = legacy_provider.Provider.of<MemberViewModel>(builderContext, listen: false);
-                        await viewModel.updateMember(updatedMember);
-
-                        if (builderContext.mounted) {
-                          await Future.delayed(const Duration(milliseconds: 100));
-                          if (dialogContext.mounted) {
-                            Navigator.of(dialogContext).pop(true);
-                          }
-                        }
-                      } catch (e) {
-                        if (builderContext.mounted) {
-                          setDialogState(() => isUpdating = false);
-                          _showSnackBar(builderContext, 'Error: $e', isError: true);
-                        }
-                      }
-                    },
-                    child: isUpdating 
-                        ? SizedBox(
-                            width: 16.w,
-                            height: 16.w,
-                            child: const CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF161E00)),
-                            ),
-                          )
-                        : Text('RENEW', style: GoogleFonts.anton(fontSize: 14.sp)),
-                  ),
-                ],
-              );
-            },
-          ),
-        );
-      },
-    );
-
-    amountController.dispose();
-    monthsController.dispose();
-
-    if (result == true && mounted) {
-      _showSnackBar(context, 'Membership renewed successfully');
-      final viewModel = legacy_provider.Provider.of<MemberViewModel>(context, listen: false);
-      await viewModel.reloadMembers();
     }
   }
 
@@ -768,6 +455,7 @@ class _InactiveMembersPageState extends ConsumerState<InactiveMembersPage> {
                   ),
                   onChanged: (value) {
                     setState(() => _searchQuery = value);
+                    viewModel.resetInactivePagination(value);
                   },
                 ),
               ),
@@ -818,8 +506,9 @@ class _InactiveMembersPageState extends ConsumerState<InactiveMembersPage> {
                   backgroundColor: const Color(0xFF131313),
                   onRefresh: () async {
                     await viewModel.reloadMembers();
+                    viewModel.resetInactivePagination(_searchQuery);
                   },
-                  child: inactiveMembers.isEmpty
+                  child: viewModel.displayedInactiveMembers.isEmpty
                       ? ListView(
                           children: [
                             SizedBox(
@@ -850,9 +539,26 @@ class _InactiveMembersPageState extends ConsumerState<InactiveMembersPage> {
                         )
                       : ListView.builder(
                           padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 80.h),
-                          itemCount: inactiveMembers.length,
+                          itemCount: viewModel.displayedInactiveMembers.length + (viewModel.hasMoreInactiveMembers ? 1 : 0),
                           itemBuilder: (context, index) {
-                            return _buildMemberCard(context, inactiveMembers[index]);
+                            if (index == viewModel.displayedInactiveMembers.length) {
+                              if (viewModel.hasMoreInactiveMembers) {
+                                WidgetsBinding.instance.addPostFrameCallback((_) {
+                                  context.read<MemberViewModel>().loadNextInactivePage(_searchQuery);
+                                });
+                                return Padding(
+                                  padding: EdgeInsets.all(16.w),
+                                  child: Center(
+                                    child: RefreshProgressIndicator(
+                                      backgroundColor: const Color(0xFF131313),
+                                      color: const Color(0xFFC3F400),
+                                    ),
+                                  ),
+                                );
+                              }
+                              return const SizedBox.shrink();
+                            }
+                            return _buildMemberCard(context, viewModel.displayedInactiveMembers[index]);
                           },
                         ),
                 ),
@@ -889,95 +595,4 @@ class _InactiveMembersPageState extends ConsumerState<InactiveMembersPage> {
     );
   }
 
-  InputDecoration _inputDecoration({String? hintText, Widget? prefixIcon}) {
-    return InputDecoration(
-      hintText: hintText,
-      hintStyle: GoogleFonts.jetBrainsMono(fontSize: 12.sp, color: const Color(0xFF8E9379)),
-      prefixIcon: prefixIcon,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(4.w),
-        borderSide: const BorderSide(color: Colors.white10),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(4.w),
-        borderSide: const BorderSide(color: Colors.white10),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(4.w),
-        borderSide: const BorderSide(color: Color(0xFFC3F400), width: 1.5),
-      ),
-      filled: true,
-      fillColor: const Color(0xFF131313),
-      contentPadding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 12.h),
-    );
-  }
-
-  Widget _buildDatePickerField(
-    String label,
-    DateTime date,
-    IconData icon,
-    VoidCallback onTap,
-  ) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(4.w),
-        child: Container(
-          padding: EdgeInsets.all(12.w),
-          decoration: BoxDecoration(
-            border: Border.all(color: Colors.white10),
-            borderRadius: BorderRadius.circular(4.w),
-            color: const Color(0xFF131313),
-          ),
-          child: Row(
-            children: [
-              Icon(icon, size: 18.w, color: const Color(0xFF8E9379)),
-              SizedBox(width: 12.w),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label.toUpperCase(),
-                      style: GoogleFonts.jetBrainsMono(
-                        fontSize: 9.sp,
-                        color: const Color(0xFF8E9379),
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    SizedBox(height: 2.h),
-                    Text(
-                      _dateFormatter.format(date),
-                      style: GoogleFonts.jetBrainsMono(
-                        fontSize: 13.sp,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                Icons.calendar_today_outlined,
-                size: 16.w,
-                color: const Color(0xFF8E9379),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLabel(String text) {
-    return Text(
-      text,
-      style: GoogleFonts.jetBrainsMono(
-        fontSize: 11.sp,
-        fontWeight: FontWeight.bold,
-        color: const Color(0xFF8E9379),
-      ),
-    );
-  }
 }

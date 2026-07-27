@@ -1,10 +1,8 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:fluttertoast/fluttertoast.dart';
-import 'package:share_plus/share_plus.dart';
 import '../models/member.dart';
 
 class SharingUtils {
@@ -41,23 +39,16 @@ LIONS GYM''';
     await Clipboard.setData(ClipboardData(text: message));
 
     try {
-      final qrFile = File('d:/StudentH-main/assets/Payment Qr.jpg');
-      if (await qrFile.exists()) {
-        await Share.shareXFiles(
-          [XFile(qrFile.path)],
-          text: message,
-          subject: 'LIONS GYM Payment Reminder',
-        );
+      final encodedMessage = Uri.encodeComponent(message);
+      final url = Uri.parse('https://wa.me/$phone?text=$encodedMessage');
+      if (await canLaunchUrl(url)) {
+        await launchUrl(url, mode: LaunchMode.externalApplication);
       } else {
-        final encodedMessage = Uri.encodeComponent(message);
-        final url = Uri.parse('https://wa.me/$phone?text=$encodedMessage');
-        if (await canLaunchUrl(url)) {
-          await launchUrl(url, mode: LaunchMode.externalApplication);
+        final simpleUrl = Uri.parse('https://wa.me/$phone');
+        if (await canLaunchUrl(simpleUrl)) {
+          await launchUrl(simpleUrl);
         } else {
-          final simpleUrl = Uri.parse('https://wa.me/$phone');
-          if (await canLaunchUrl(simpleUrl)) {
-            await launchUrl(simpleUrl);
-          } else {
+          if (context.mounted) {
             _showSnackBar(context, "Could not open WhatsApp", isError: true);
           }
         }
@@ -76,7 +67,9 @@ LIONS GYM''';
       if (await canLaunchUrl(url)) {
         await launchUrl(url, mode: LaunchMode.externalApplication);
       } else {
-        _showSnackBar(context, "Could not open WhatsApp", isError: true);
+        if (context.mounted) {
+          _showSnackBar(context, "Could not open WhatsApp", isError: true);
+        }
       }
     }
   }
@@ -98,11 +91,14 @@ LIONS GYM''';
     if (await canLaunchUrl(smsUri)) {
       await launchUrl(smsUri);
     } else {
-      _showSnackBar(context, "SMS app not found", isError: true);
+      if (context.mounted) {
+        _showSnackBar(context, "SMS app not found", isError: true);
+      }
     }
   }
 
   static void _showSnackBar(BuildContext context, String message, {bool isError = false}) {
+    if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -112,3 +108,4 @@ LIONS GYM''';
     );
   }
 }
+

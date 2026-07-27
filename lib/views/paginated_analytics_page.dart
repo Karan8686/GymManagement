@@ -36,28 +36,7 @@ class _PaginatedAnalyticsPageState extends ConsumerState<PaginatedAnalyticsPage>
     const ExpiryRange('61–90 days', 61, 90),
   ];
 
-  final Map<String, int> _feePlans = {
-    'Weight_Month': 600,
-    'Weight_Quarterly': 1600,
-    'Weight_HalfYear': 3200,
-    'Weight_Yearly': 6500,
-    'Cardio_Weight_Month': 800,
-    'Cardio_Weight_Quarterly': 2100,
-    'Cardio_Weight_HalfYear': 4400,
-    'Cardio_Weight_Yearly': 8600,
-  };
-
   bool _isSearching = false;
-  final Map<String, int> _planToMonths = {
-    'Weight_Month': 1,
-    'Weight_Quarterly': 3,
-    'Weight_HalfYear': 6,
-    'Weight_Yearly': 12,
-    'Cardio_Weight_Month': 1,
-    'Cardio_Weight_Quarterly': 3,
-    'Cardio_Weight_HalfYear': 6,
-    'Cardio_Weight_Yearly': 12,
-  };
 
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
@@ -77,30 +56,12 @@ class _PaginatedAnalyticsPageState extends ConsumerState<PaginatedAnalyticsPage>
     _selectedRange = _expiryRanges[0];
   }
 
-  DateTime _addMonths(DateTime date, int months) {
-    var year = date.year;
-    var month = date.month + months;
-    var day = date.day;
-    while (month > 12) {
-      year += 1;
-      month -= 12;
-    }
-    while (month < 1) {
-      year -= 1;
-      month += 12;
-    }
-    final daysInTargetMonth = DateTime(year, month + 1, 0).day;
-    if (day > daysInTargetMonth) day = daysInTargetMonth;
-    return DateTime(year, month, day);
-  }
-
-
-
   void _showSnackBar(
     BuildContext context,
     String message, {
     bool isError = false,
   }) {
+    if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message, style: TextStyle(fontSize: 13.sp)),
@@ -678,8 +639,11 @@ LIONS GYM''';
                                     });
                                     return Padding(
                                       padding: EdgeInsets.all(16.w),
-                                      child: const Center(
-                                        child: CircularProgressIndicator(color: Color(0xFFC3F400)),
+                                      child: Center(
+                                        child: RefreshProgressIndicator(
+                                          backgroundColor: const Color(0xFF131313),
+                                          color: const Color(0xFFC3F400),
+                                        ),
                                       ),
                                     );
                                   }
