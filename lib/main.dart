@@ -1,3 +1,4 @@
+import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:provider/provider.dart' as legacy_provider;
@@ -48,17 +49,31 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final darkTextTheme = GoogleFonts.interTextTheme(ThemeData.dark().textTheme);
+    
     return legacy_provider.MultiProvider(
       providers: [legacy_provider.ChangeNotifierProvider(create: (_) => MemberViewModel())],
       child: MaterialApp(
         title: 'Lions Gym',
         theme: ThemeData(
           useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF1E293B),
-            brightness: Brightness.light,
+          brightness: Brightness.dark,
+          colorScheme: ColorScheme.dark(
+            primary: const Color(0xFFC3F400),
+            onPrimary: const Color(0xFF161E00),
+            primaryContainer: const Color(0xFFC3F400),
+            onPrimaryContainer: const Color(0xFF161E00),
+            surface: const Color(0xFF0A0A0A),
+            onSurface: const Color(0xFFE5E2E1),
+            surfaceContainer: const Color(0xFF1A1A1A),
+            surfaceContainerLow: const Color(0xFF131313),
+            surfaceContainerHighest: const Color(0xFF2A2A2A),
+            outline: const Color(0xFF333333),
+            outlineVariant: const Color(0xFF444933),
+            error: const Color(0xFFFFA5A5),
           ),
-          scaffoldBackgroundColor: Colors.grey[50],
+          scaffoldBackgroundColor: const Color(0xFF0A0A0A),
+          textTheme: darkTextTheme,
           pageTransitionsTheme: const PageTransitionsTheme(
             builders: {
               TargetPlatform.android: FadeThroughPageTransitionsBuilder(),
@@ -70,72 +85,88 @@ class MyApp extends StatelessWidget {
           appBarTheme: AppBarTheme(
             centerTitle: false,
             elevation: 0,
-            backgroundColor: Colors.white,
-            foregroundColor: Colors.black87,
+            backgroundColor: const Color(0xFF0A0A0A),
+            foregroundColor: const Color(0xFFC3F400),
             surfaceTintColor: Colors.transparent,
-            titleTextStyle: TextStyle(
-              fontSize: 16.sp,
-              fontWeight: FontWeight.w600,
-              color: Colors.black87,
+            titleTextStyle: GoogleFonts.anton(
+              fontSize: 20.sp,
+              letterSpacing: 1.5,
+              color: const Color(0xFFC3F400),
             ),
           ),
           navigationBarTheme: NavigationBarThemeData(
-            backgroundColor: Colors.white,
-            indicatorColor: const Color(0xFF1E293B).withValues(alpha: 0.1),
-            labelTextStyle: WidgetStateProperty.all(
-              TextStyle(
-                fontSize: 11.sp,
-                fontWeight: FontWeight.w600,
-                color: Colors.black87,
-              ),
-            ),
+            backgroundColor: const Color(0xFF131313),
+            indicatorColor: const Color(0xFFC3F400).withValues(alpha: 0.15),
+            labelTextStyle: WidgetStateProperty.resolveWith((states) {
+              final style = GoogleFonts.jetBrainsMono(
+                fontSize: 10.sp,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.5,
+              );
+              if (states.contains(WidgetState.selected)) {
+                return style.copyWith(color: const Color(0xFFC3F400));
+              }
+              return style.copyWith(color: const Color(0xFF8E9379));
+            }),
             iconTheme: WidgetStateProperty.resolveWith((states) {
               if (states.contains(WidgetState.selected)) {
-                return const IconThemeData(color: Color(0xFF1E293B));
+                return const IconThemeData(color: Color(0xFFC3F400));
               }
-              return IconThemeData(color: Colors.grey[600]);
+              return const IconThemeData(color: Color(0xFF8E9379));
             }),
           ),
           cardTheme: CardThemeData(
-            elevation: 2,
-            shadowColor: Colors.black.withValues(alpha: 0.05),
+            elevation: 0,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16.w),
-              side: BorderSide(color: Colors.grey[200]!, width: 1),
+              borderRadius: BorderRadius.circular(8.w),
+              side: const BorderSide(color: Colors.white10, width: 1),
             ),
-            color: Colors.white,
+            color: const Color(0xFF1A1A1A),
           ),
           chipTheme: ChipThemeData(
-            shape: StadiumBorder(),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(4.w),
+              side: const BorderSide(color: Colors.white10, width: 1),
+            ),
             padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
-            labelStyle: TextStyle(
-              fontSize: 12.sp,
-              fontWeight: FontWeight.w500,
-              color: Colors.black87,
+            backgroundColor: const Color(0xFF131313),
+            selectedColor: const Color(0xFFC3F400).withValues(alpha: 0.15),
+            disabledColor: Colors.transparent,
+            secondarySelectedColor: const Color(0xFFC3F400).withValues(alpha: 0.15),
+            labelStyle: GoogleFonts.jetBrainsMono(
+              fontSize: 11.sp,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFFE5E2E1),
+            ),
+            secondaryLabelStyle: GoogleFonts.jetBrainsMono(
+              fontSize: 11.sp,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFFC3F400),
             ),
           ),
           dialogTheme: DialogThemeData(
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(28.w),
+              borderRadius: BorderRadius.circular(12.w),
+              side: const BorderSide(color: Colors.white10, width: 1),
             ),
-            backgroundColor: Colors.white,
+            backgroundColor: const Color(0xFF1A1A1A),
             surfaceTintColor: Colors.transparent,
-            titleTextStyle: TextStyle(
+            titleTextStyle: GoogleFonts.anton(
               fontSize: 20.sp,
-              fontWeight: FontWeight.w600,
-              color: Colors.black87,
+              letterSpacing: 1,
+              color: Colors.white,
             ),
-            contentTextStyle: TextStyle(
+            contentTextStyle: GoogleFonts.inter(
               fontSize: 14.sp,
-              color: Colors.grey[800],
+              color: const Color(0xFFE5E2E1),
             ),
           ),
           floatingActionButtonTheme: FloatingActionButtonThemeData(
-            backgroundColor: const Color(0xFF1E293B),
-            foregroundColor: Colors.white,
-            elevation: 3,
+            backgroundColor: const Color(0xFFC3F400),
+            foregroundColor: const Color(0xFF161E00),
+            elevation: 4,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16.w),
+              borderRadius: BorderRadius.circular(8.w),
             ),
           ),
         ),
@@ -264,6 +295,7 @@ class _MainScaffoldState extends State<MainScaffold> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBody: true,
       body: PageView.custom(
         controller: _pageController,
         onPageChanged: (index) {
@@ -287,17 +319,17 @@ class _MainScaffoldState extends State<MainScaffold> {
         child: Container(
           margin: EdgeInsets.fromLTRB(16.w, 0, 16.w, 8.h),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: const Color(0xFF131313),
             borderRadius: BorderRadius.circular(24.w),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.08),
+                color: Colors.black.withValues(alpha: 0.15),
                 blurRadius: 16,
                 offset: const Offset(0, 4),
               ),
             ],
             border: Border.all(
-              color: Colors.grey[100]!,
+              color: Colors.white.withOpacity(0.05),
               width: 1,
             ),
           ),

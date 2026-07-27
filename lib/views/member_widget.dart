@@ -3,10 +3,11 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../models/member.dart';
 import '../views/add_edit_member_page.dart';
 import '../viewmodels/member_viewmodel.dart';
-import '../utils/sharing_utils.dart';
+
 
 class MemberCardWidget extends StatefulWidget {
   final Member student;
@@ -58,15 +59,17 @@ class _MemberCardWidgetState extends State<MemberCardWidget> {
   }
 
   Widget _buildInitialsAvatar(String name, bool isExpired) {
+    final initials = name.split(' ').map((e) => e.isNotEmpty ? e[0] : '').take(2).join().toUpperCase();
     return Container(
-      color: isExpired ? Colors.red[100] : Colors.green[100],
+      color: isExpired ? const Color(0xFF3A1F1F) : const Color(0xFF1F3A22),
       child: Center(
         child: Text(
-          name.isNotEmpty ? name[0].toUpperCase() : '?',
-          style: TextStyle(
-            fontSize: 14.sp,
-            color: isExpired ? Colors.red[700] : Colors.green[700],
+          initials.isNotEmpty ? initials : '?',
+          style: GoogleFonts.anton(
+            color: isExpired ? const Color(0xFFFFA5A5) : const Color(0xFFC3F400),
             fontWeight: FontWeight.w600,
+            fontSize: 16.sp,
+            letterSpacing: 1,
           ),
         ),
       ),
@@ -74,10 +77,10 @@ class _MemberCardWidgetState extends State<MemberCardWidget> {
   }
 
   Color _getNameColor(int? remainingDays) {
-    if (remainingDays == null) return Colors.black87;
-    if (remainingDays < 0) return Colors.red[700]!;
-    if (remainingDays <= 7) return Colors.orange[700]!;
-    return Colors.green[700]!;
+    if (remainingDays == null) return Colors.white;
+    if (remainingDays < 0) return const Color(0xFFFFA5A5);
+    if (remainingDays <= 7) return Colors.orange[300]!;
+    return const Color(0xFFC3F400);
   }
 
   String _formatDate(DateTime? date) {
@@ -102,7 +105,7 @@ class _MemberCardWidgetState extends State<MemberCardWidget> {
       children: [
         Text(
           label,
-          style: TextStyle(fontSize: 11.sp, color: Colors.grey[600]),
+          style: TextStyle(fontSize: 11.sp, color: const Color(0xFF8E9379)),
         ),
         SizedBox(height: 2.h),
         Text(
@@ -150,10 +153,15 @@ class _MemberCardWidgetState extends State<MemberCardWidget> {
               padding: EdgeInsets.all(12.w),
               child: Row(
                 children: [
-                  SizedBox(
-                    width: 60.w,
-                    height: 60.w,
-                    child: ClipOval(
+                  Container(
+                    width: 48.w,
+                    height: 48.w,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(4.w),
+                      border: Border.all(color: Colors.white.withOpacity(0.1), width: 1),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(3.w),
                       child: imageUrl != null
                           ? CachedNetworkImage(
                               imageUrl: imageUrl,
@@ -186,7 +194,7 @@ class _MemberCardWidgetState extends State<MemberCardWidget> {
                             ),
                     ),
                   ),
-                  SizedBox(width: 10.w),
+                  SizedBox(width: 12.w),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -195,11 +203,11 @@ class _MemberCardWidgetState extends State<MemberCardWidget> {
                           children: [
                             Expanded(
                               child: Text(
-                                widget.student.name,
-                                style: TextStyle(
-                                  fontSize: 14.sp,
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onSurface,
+                                widget.student.name.toUpperCase(),
+                                style: GoogleFonts.anton(
+                                  fontSize: 16.sp,
+                                  color: Colors.white,
+                                  letterSpacing: 0.5,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -210,16 +218,16 @@ class _MemberCardWidgetState extends State<MemberCardWidget> {
                               Container(
                                 padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.h),
                                 decoration: BoxDecoration(
-                                  color: Colors.red[50],
+                                  color: const Color(0xFF3A1F1F),
                                   borderRadius: BorderRadius.circular(4.w),
-                                  border: Border.all(color: Colors.red[200]!),
+                                  border: Border.all(color: const Color(0xFFFFA5A5).withOpacity(0.3)),
                                 ),
                                 child: Text(
                                   'PENDING',
                                   style: TextStyle(
                                     fontSize: 9.sp,
                                     fontWeight: FontWeight.w800,
-                                    color: Colors.red[700],
+                                    color: const Color(0xFFFFA5A5),
                                   ),
                                 ),
                               ),
@@ -240,65 +248,7 @@ class _MemberCardWidgetState extends State<MemberCardWidget> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (isUnpaid) ...[
-                        SizedBox(
-                          width: 28.w,
-                          height: 28.w,
-                          child: InkWell(
-                            onTap: () => _showCollectPaymentDialog(context),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: Colors.green[50],
-                                borderRadius: BorderRadius.circular(8.w),
-                              ),
-                              child: Icon(
-                                Icons.account_balance_wallet_outlined,
-                                size: 16.w,
-                                color: Colors.green[700],
-                              ),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 4.w),
-                        SizedBox(
-                          width: 28.w,
-                          height: 28.w,
-                          child: InkWell(
-                            onTap: () => SharingUtils.sendWhatsApp(context, widget.student),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: Colors.green[50],
-                                borderRadius: BorderRadius.circular(8.w),
-                              ),
-                              child: Icon(
-                                Icons.chat,
-                                size: 16.w,
-                                color: Colors.green[700],
-                              ),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 4.w),
-                        SizedBox(
-                          width: 28.w,
-                          height: 28.w,
-                          child: InkWell(
-                            onTap: () => SharingUtils.sendSms(context, widget.student),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: Colors.blue[50],
-                                borderRadius: BorderRadius.circular(8.w),
-                              ),
-                              child: Icon(
-                                Icons.message_outlined,
-                                size: 16.w,
-                                color: Colors.blue[700],
-                              ),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 4.w),
-                      ],
+
                       SizedBox(
                         width: 28.w,
                         height: 28.w,
@@ -315,13 +265,13 @@ class _MemberCardWidgetState extends State<MemberCardWidget> {
                           },
                           child: Container(
                             decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                              color: const Color(0xFF131313),
                               borderRadius: BorderRadius.circular(8.w),
                             ),
                             child: Icon(
                               Icons.edit_outlined,
                               size: 16.w,
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              color: const Color(0xFF8E9379),
                             ),
                           ),
                         ),
@@ -334,13 +284,13 @@ class _MemberCardWidgetState extends State<MemberCardWidget> {
                           onTap: widget.onViewDetails,
                           child: Container(
                             decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                              color: const Color(0xFF131313),
                               borderRadius: BorderRadius.circular(8.w),
                             ),
                             child: Icon(
                               Icons.arrow_forward_ios,
                               size: 12.w,
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              color: const Color(0xFF8E9379),
                             ),
                           ),
                         ),
@@ -353,7 +303,7 @@ class _MemberCardWidgetState extends State<MemberCardWidget> {
           ),
           if (_isExpanded) ...[
             SizedBox(height: 10.h),
-            Divider(color: Colors.grey[300], height: 1.h),
+            Divider(color: Colors.white.withOpacity(0.05), height: 1.h),
             SizedBox(height: 10.h),
             Padding(
               padding: EdgeInsets.symmetric(horizontal: 12.w),
@@ -373,7 +323,7 @@ class _MemberCardWidgetState extends State<MemberCardWidget> {
                         child: _buildInfoItem(
                           'Expiry Date',
                           _formatDate(widget.student.membershipExpiryDate),
-                          Colors.grey[700]!,
+                          Colors.white70,
                         ),
                       ),
                     ],
@@ -385,7 +335,7 @@ class _MemberCardWidgetState extends State<MemberCardWidget> {
                         child: _buildInfoItem(
                           'Start Date',
                           _formatDate(widget.student.joiningDate),
-                          Colors.grey[700]!,
+                          Colors.white70,
                         ),
                       ),
                       if (widget.student.membershipFees > 0 ||
@@ -398,7 +348,7 @@ class _MemberCardWidgetState extends State<MemberCardWidget> {
                             widget.student.membershipFees > 0
                                 ? '₹${widget.student.membershipFees.toStringAsFixed(0)}'
                                 : widget.student.contactNumber,
-                            Colors.black87,
+                            Colors.white,
                           ),
                         ),
                     ],
@@ -414,6 +364,7 @@ class _MemberCardWidgetState extends State<MemberCardWidget> {
   }
 
   Future<void> _showCollectPaymentDialog(BuildContext context) async {
+    return;
     DateTime selectedPaymentDate = DateTime.now();
     bool isUpdating = false;
     final DateFormat _dateFormatter = DateFormat('M/d/yyyy');

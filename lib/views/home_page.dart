@@ -124,21 +124,21 @@ class _HomePageState extends ConsumerState<HomePage>
 
     if (_isInitializing) {
       return Scaffold(
-        backgroundColor: Colors.grey[50],
+        backgroundColor: const Color(0xFF0A0A0A),
         body: _buildShimmerLoading(),
       );
     }
 
     if (_initializationError != null) {
       return Scaffold(
-        backgroundColor: Colors.grey[50],
+        backgroundColor: const Color(0xFF0A0A0A),
         appBar: AppBar(
           title: Text(
             'Lions Gyms',
             style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.w600),
           ),
-          backgroundColor: Colors.white,
-          foregroundColor: Colors.black87,
+          backgroundColor: const Color(0xFF0A0A0A),
+          foregroundColor: const Color(0xFFC3F400),
           elevation: 0,
         ),
         body: Center(
@@ -154,20 +154,20 @@ class _HomePageState extends ConsumerState<HomePage>
                   style: TextStyle(
                     fontSize: 18.sp,
                     fontWeight: FontWeight.w600,
-                    color: Colors.grey[800],
+                    color: Colors.white70,
                   ),
                 ),
                 SizedBox(height: 10.h),
                 Text(
                   _initializationError!,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13.sp, color: Colors.grey[600]),
+                  style: TextStyle(fontSize: 13.sp, color: const Color(0xFF8E9379)),
                 ),
                 SizedBox(height: 28.h),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.black87,
-                    foregroundColor: Colors.white,
+                    backgroundColor: const Color(0xFFC3F400),
+                    foregroundColor: const Color(0xFF161E00),
                     padding: EdgeInsets.symmetric(
                       horizontal: 20.w,
                       vertical: 10.h,
@@ -188,14 +188,29 @@ class _HomePageState extends ConsumerState<HomePage>
     }
 
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: const Color(0xFF0A0A0A),
       appBar: AppBar(
         title: const Text('Lions Gyms'),
         bottom: PreferredSize(
           preferredSize: Size.fromHeight(1.h),
-          child: Divider(height: 1.h, thickness: 1.h, color: Colors.grey[100]),
+          child: Divider(height: 1.h, thickness: 1.h, color: Colors.white.withOpacity(0.05)),
         ),
         actions: [
+          OpenContainer(
+            transitionType: ContainerTransitionType.fade,
+            openBuilder: (context, _) => const AddEditMemberPage(),
+            closedElevation: 0,
+            closedColor: Colors.transparent,
+            closedBuilder: (context, openContainer) {
+              return IconButton(
+                icon: Icon(Icons.person_add_alt_1_outlined, size: 20.w, color: const Color(0xFFC3F400)),
+                onPressed: () {
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  openContainer();
+                },
+              );
+            },
+          ),
           legacy_provider.Consumer<MemberViewModel>(
             builder: (context, viewModel, child) {
               final sbUser = sb.Supabase.instance.client.auth.currentUser;
@@ -268,7 +283,7 @@ class _HomePageState extends ConsumerState<HomePage>
                 children: [
                   _buildHeader(
                     context,
-                    displayedMembers.length,
+                    viewModel.members.length,
                     sortedMembers.length,
                   ),
                   _buildFilters(context),
@@ -284,7 +299,7 @@ class _HomePageState extends ConsumerState<HomePage>
                         addAutomaticKeepAlives: false,
                         addRepaintBoundaries: true,
                         cacheExtent: 1000.0,
-                        padding: EdgeInsets.all(12.w),
+                        padding: EdgeInsets.fromLTRB(12.w, 12.w, 12.w, 80.h),
                         itemCount:
                             displayedMembers.length +
                             (viewModel.hasMoreHomeMembers ? 1 : 0),
@@ -302,7 +317,7 @@ class _HomePageState extends ConsumerState<HomePage>
                                 padding: EdgeInsets.all(16.w),
                                 child: Center(
                                   child: CircularProgressIndicator(
-                                    color: Colors.black87,
+                                    color: const Color(0xFFC3F400),
                                     strokeWidth: 2.w,
                                   ),
                                 ),
@@ -317,11 +332,11 @@ class _HomePageState extends ConsumerState<HomePage>
                               padding: EdgeInsets.only(bottom: 10.h),
                               child: OpenContainer(
                                 transitionType: ContainerTransitionType.fadeThrough,
-                                closedColor: Colors.white,
-                                closedElevation: 2.0,
+                                closedColor: const Color(0xFF1A1A1A),
+                                closedElevation: 0.0,
                                 closedShape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16.w),
-                                  side: BorderSide(color: Colors.grey[200]!, width: 1),
+                                  borderRadius: BorderRadius.circular(8.w),
+                                  side: BorderSide(color: Colors.white.withOpacity(0.08), width: 1),
                                 ),
                                 openElevation: 0.0,
                                 openBuilder: (context, _) => MemberDetailPage(
@@ -346,30 +361,7 @@ class _HomePageState extends ConsumerState<HomePage>
               );
             },
           ),
-      floatingActionButton: OpenContainer(
-        transitionType: ContainerTransitionType.fade,
-        openBuilder: (context, _) => const AddEditMemberPage(),
-        closedElevation: 6.0,
-        closedShape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16.w),
-        ),
-        closedColor: const Color(0xFF1E293B),
-        closedBuilder: (context, openContainer) {
-          return SizedBox(
-            height: 56.w,
-            width: 56.w,
-            child: FloatingActionButton(
-              onPressed: () {
-                FocusManager.instance.primaryFocus?.unfocus();
-                openContainer();
-              },
-              elevation: 0,
-              backgroundColor: Colors.transparent,
-              child: Icon(Icons.add, size: 24.w, color: Colors.white),
-            ),
-          );
-        },
-      ),
+
     );
   }
 
@@ -587,7 +579,7 @@ class _HomePageState extends ConsumerState<HomePage>
   Widget _buildHeader(BuildContext context, int totalCount, int filteredCount) {
     return Container(
       padding: EdgeInsets.fromLTRB(12.w, 10.h, 12.w, 6.h),
-      color: Colors.white,
+      color: const Color(0xFF0A0A0A),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -601,7 +593,7 @@ class _HomePageState extends ConsumerState<HomePage>
                   style: TextStyle(
                     fontSize: 13.sp,
                     fontWeight: FontWeight.w600,
-                    color: Colors.black87,
+                    color: Colors.white70,
                   ),
                 ),
               ),
@@ -633,26 +625,27 @@ class _HomePageState extends ConsumerState<HomePage>
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
         decoration: BoxDecoration(
-          color: Colors.grey[100],
+          color: const Color(0xFF131313),
           borderRadius: BorderRadius.circular(6.w),
+          border: Border.all(color: Colors.white.withOpacity(0.04), width: 1),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 16.w, color: Colors.black54),
+            Icon(icon, size: 16.w, color: const Color(0xFF8E9379)),
             SizedBox(width: 6.w),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   label,
-                  style: TextStyle(fontSize: 10.sp, color: Colors.grey[600]),
+                  style: TextStyle(fontSize: 10.sp, color: const Color(0xFF8E9379)),
                 ),
                 Text(
                   value,
                   style: TextStyle(
                     fontSize: 14.sp,
                     fontWeight: FontWeight.w600,
-                    color: Colors.black87,
+                    color: Colors.white,
                   ),
                 ),
               ],
@@ -665,23 +658,23 @@ class _HomePageState extends ConsumerState<HomePage>
 
   Widget _buildFilters(BuildContext context) {
     return Container(
-      color: Colors.white,
+      color: const Color(0xFF0A0A0A),
       padding: EdgeInsets.fromLTRB(12.w, 6.h, 12.w, 12.h),
       child: SearchBar(
         controller: _searchController,
         focusNode: _searchFocusNode,
         hintText: 'Search members...',
         hintStyle: WidgetStateProperty.all(
-          TextStyle(color: Colors.grey[400], fontSize: 13.sp),
+          TextStyle(color: const Color(0xFF8E9379), fontSize: 13.sp),
         ),
         textStyle: WidgetStateProperty.all(
-          TextStyle(fontSize: 13.sp, color: Colors.black87),
+          TextStyle(fontSize: 13.sp, color: Colors.white),
         ),
-        leading: Icon(Icons.search, color: Colors.grey[400], size: 18.w),
+        leading: Icon(Icons.search, color: const Color(0xFF8E9379), size: 18.w),
         trailing: _searchController.text.isNotEmpty
             ? [
                 IconButton(
-                  icon: Icon(Icons.clear, size: 18.w),
+                  icon: Icon(Icons.clear, size: 18.w, color: const Color(0xFF8E9379)),
                   onPressed: () {
                     _searchController.clear();
                     final vm = context.read<MemberViewModel>();
@@ -691,10 +684,11 @@ class _HomePageState extends ConsumerState<HomePage>
               ]
             : null,
         elevation: WidgetStateProperty.all(0),
-        backgroundColor: WidgetStateProperty.all(Colors.grey[100]),
+        backgroundColor: WidgetStateProperty.all(const Color(0xFF131313)),
         shape: WidgetStateProperty.all(
           RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(28.w),
+            side: BorderSide(color: Colors.white.withOpacity(0.04), width: 1),
           ),
         ),
         padding: WidgetStateProperty.all(

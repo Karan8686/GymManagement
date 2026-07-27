@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:url_launcher/url_launcher.dart';
+
 import '../viewmodels/member_viewmodel.dart';
 import '../views/add_edit_member_page.dart';
 import '../models/member.dart';
-import '../utils/sharing_utils.dart';
 import '../features/members/domain/membership_history.dart';
+import 'renewal_page.dart';
+import '../utils/sharing_utils.dart';
 
 class MemberDetailPage extends StatefulWidget {
   final String studentId;
@@ -69,18 +71,7 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
         .replaceAll('Yearly', 'Yearly');
   }
 
-  Future<void> _makeCall(String phoneNumber) async {
-    final cleanPhone = phoneNumber.replaceAll(RegExp(r'[^\d+]'), '');
-    final callUri = Uri(scheme: 'tel', path: cleanPhone);
-    if (await canLaunchUrl(callUri)) {
-      await launchUrl(callUri);
-    } else {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not launch dialer'), backgroundColor: Colors.red),
-      );
-    }
-  }
+
 
   Future<void> _showCollectPaymentDialog(BuildContext context, Member student) async {
     DateTime selectedPaymentDate = DateTime.now();
@@ -99,39 +90,31 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
           child: StatefulBuilder(
             builder: (builderContext, setDialogState) {
               return AlertDialog(
-                title: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Collect Payment',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      student.name,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.grey[600],
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
+                title: Text(
+                  'COLLECT PAYMENT',
+                  style: GoogleFonts.anton(letterSpacing: 1.5),
                 ),
                 content: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Select the date payment was received.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey[700],
+                      student.name.toUpperCase(),
+                      style: GoogleFonts.jetBrainsMono(
+                        fontSize: 14.sp,
+                        color: const Color(0xFFC3F400),
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    SizedBox(height: 12.h),
+                    Text(
+                      'Select the date payment was received.',
+                      style: TextStyle(
+                        fontSize: 13.sp,
+                        color: const Color(0xFFE5E2E1),
+                      ),
+                    ),
+                    SizedBox(height: 16.h),
                     Material(
                       color: Colors.transparent,
                       child: InkWell(
@@ -149,16 +132,17 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
                             setDialogState(() => selectedPaymentDate = date);
                           }
                         },
-                        borderRadius: BorderRadius.circular(8.w),
+                        borderRadius: BorderRadius.circular(4.w),
                         child: Container(
                           padding: EdgeInsets.all(12.w),
                           decoration: BoxDecoration(
-                            border: Border.all(color: Colors.grey[300]!),
-                            borderRadius: BorderRadius.circular(8.w),
+                            border: Border.all(color: Colors.white10),
+                            borderRadius: BorderRadius.circular(4.w),
+                            color: const Color(0xFF131313),
                           ),
                           child: Row(
                             children: [
-                              Icon(Icons.payment_outlined, size: 20.w, color: Colors.grey[600]),
+                              Icon(Icons.payment_outlined, size: 20.w, color: const Color(0xFF8E9379)),
                               SizedBox(width: 12.w),
                               Expanded(
                                 child: Column(
@@ -167,17 +151,17 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
                                     Text(
                                       'Payment Date',
                                       style: TextStyle(
-                                        fontSize: 12.sp,
-                                        color: Colors.grey[600],
+                                        fontSize: 11.sp,
+                                        color: const Color(0xFF8E9379),
                                       ),
                                     ),
                                     SizedBox(height: 2.h),
                                     Text(
                                       dialogDateFormatter.format(selectedPaymentDate),
                                       style: TextStyle(
-                                        fontSize: 14.sp,
+                                        fontSize: 13.sp,
                                         fontWeight: FontWeight.w500,
-                                        color: Colors.black87,
+                                        color: Colors.white,
                                       ),
                                     ),
                                   ],
@@ -186,7 +170,7 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
                               Icon(
                                 Icons.calendar_today_outlined,
                                 size: 18.w,
-                                color: Colors.grey[500],
+                                color: const Color(0xFF8E9379),
                               ),
                             ],
                           ),
@@ -195,29 +179,23 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
                     ),
                   ],
                 ),
-                actionsPadding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
                 actions: [
                   TextButton(
                     onPressed: () {
                       Navigator.of(dialogContext).pop(false);
                     },
-                    child: const Text(
-                      'Cancel',
-                      style: TextStyle(color: Colors.black87, fontSize: 15),
+                    child: Text(
+                      'CANCEL',
+                      style: GoogleFonts.anton(color: Colors.white70, fontSize: 14.sp),
                     ),
                   ),
-                  const SizedBox(width: 8),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: isUpdating ? Colors.grey[400] : Colors.black87,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 32,
-                        vertical: 12,
-                      ),
+                      backgroundColor: isUpdating ? Colors.grey[800] : const Color(0xFFC3F400),
+                      foregroundColor: const Color(0xFF161E00),
+                      padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 10.h),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(4.w),
                       ),
                     ),
                     onPressed: isUpdating ? null : () async {
@@ -246,15 +224,15 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
                       }
                     },
                     child: isUpdating 
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
+                        ? SizedBox(
+                            width: 16.w,
+                            height: 16.w,
+                            child: const CircularProgressIndicator(
                               strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF161E00)),
                             ),
                           )
-                        : const Text('Confirm'),
+                        : Text('CONFIRM', style: GoogleFonts.anton(fontSize: 14.sp)),
                   ),
                 ],
               );
@@ -274,22 +252,22 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        backgroundColor: Theme.of(context).colorScheme.surface,
+        backgroundColor: const Color(0xFF0A0A0A),
         appBar: AppBar(
           title: Text(
-            'Member Profile',
-            style: TextStyle(fontSize: 18.sp, fontWeight: FontWeight.bold),
+            'MEMBER PROFILE',
+            style: GoogleFonts.anton(fontSize: 18.sp, letterSpacing: 1),
           ),
           elevation: 0,
           backgroundColor: Colors.transparent,
-          foregroundColor: Theme.of(context).colorScheme.onSurface,
+          foregroundColor: const Color(0xFFC3F400),
           actions: [
             Consumer<MemberViewModel>(
               builder: (context, viewModel, child) {
                 final student = viewModel.getMemberById(widget.studentId);
                 if (student != null) {
                   return PopupMenuButton<String>(
-                    icon: Icon(Icons.more_vert, size: 24.w),
+                    icon: Icon(Icons.more_vert, size: 24.w, color: const Color(0xFFE5E2E1)),
                     onSelected: (value) async {
                       switch (value) {
                         case 'edit':
@@ -311,9 +289,9 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
                         value: 'edit',
                         child: Row(
                           children: [
-                            Icon(Icons.edit_outlined, size: 20.w),
+                            Icon(Icons.edit_outlined, size: 20.w, color: Colors.white),
                             SizedBox(width: 12.w),
-                            Text('Edit Profile', style: TextStyle(fontSize: 14.sp)),
+                            Text('EDIT PROFILE', style: GoogleFonts.anton(fontSize: 12.sp, color: Colors.white, letterSpacing: 0.5)),
                           ],
                         ),
                       ),
@@ -324,14 +302,15 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
                             Icon(
                               Icons.delete_outline,
                               size: 20.w,
-                              color: Colors.red,
+                              color: const Color(0xFFFFA5A5),
                             ),
                             SizedBox(width: 12.w),
                             Text(
-                              'Delete Member',
-                              style: TextStyle(
-                                color: Colors.red,
-                                fontSize: 14.sp,
+                              'DELETE MEMBER',
+                              style: GoogleFonts.anton(
+                                color: const Color(0xFFFFA5A5),
+                                fontSize: 12.sp,
+                                letterSpacing: 0.5,
                               ),
                             ),
                           ],
@@ -352,7 +331,7 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
               return Center(
                 child: Text(
                   'Member not found',
-                  style: TextStyle(color: Colors.grey, fontSize: 14.sp),
+                  style: GoogleFonts.anton(color: const Color(0xFF8E9379), fontSize: 14.sp, letterSpacing: 1),
                 ),
               );
             }
@@ -368,36 +347,45 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
                 student.membershipFees > 0 &&
                 student.paymentDate == null;
 
-            return Column(
-              children: [
-                _buildHeaderCard(context, student, isExpired, isUnpaid, remainingDays),
-                TabBar(
-                  tabs: const [
-                    Tab(
-                      icon: Icon(Icons.person_outline),
-                      text: 'Overview',
-                    ),
-                    Tab(
-                      icon: Icon(Icons.history_outlined),
-                      text: 'Payment History',
-                    ),
-                  ],
-                  indicatorColor: Theme.of(context).colorScheme.primary,
-                  labelColor: Theme.of(context).colorScheme.primary,
-                  unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
-                  indicatorSize: TabBarIndicatorSize.tab,
-                  labelStyle: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.bold),
-                  unselectedLabelStyle: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.normal),
-                ),
-                Expanded(
-                  child: TabBarView(
-                    children: [
-                      _buildOverviewTab(context, student),
-                      _buildHistoryTab(context, student),
-                    ],
+            return NestedScrollView(
+              headerSliverBuilder: (context, innerBoxIsScrolled) {
+                return [
+                  SliverToBoxAdapter(
+                    child: _buildHeaderCard(context, student, isExpired, isUnpaid, remainingDays),
                   ),
-                ),
-              ],
+                ];
+              },
+              body: Column(
+                children: [
+                  TabBar(
+                    tabs: const [
+                      Tab(
+                        icon: Icon(Icons.person_outline),
+                        text: 'OVERVIEW',
+                      ),
+                      Tab(
+                        icon: Icon(Icons.history_outlined),
+                        text: 'PAYMENT HISTORY',
+                      ),
+                    ],
+                    indicatorColor: const Color(0xFFC3F400),
+                    labelColor: const Color(0xFFC3F400),
+                    unselectedLabelColor: const Color(0xFF8E9379),
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    labelStyle: GoogleFonts.anton(fontSize: 12.sp, letterSpacing: 1),
+                    unselectedLabelStyle: GoogleFonts.anton(fontSize: 12.sp, letterSpacing: 1),
+                    dividerColor: Colors.white.withOpacity(0.05),
+                  ),
+                  Expanded(
+                    child: TabBarView(
+                      children: [
+                        _buildOverviewTab(context, student),
+                        _buildHistoryTab(context, student),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             );
           },
         ),
@@ -413,55 +401,54 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
     int? remainingDays,
   ) {
     final statusColor = isUnpaid
-        ? Colors.red[700]!
+        ? const Color(0xFFFFA5A5)
         : isExpired
-            ? Colors.orange[700]!
-            : Colors.green[700]!;
+            ? const Color(0xFFFFA5A5)
+            : const Color(0xFFC3F400);
 
     final statusBgColor = isUnpaid
-        ? Colors.red[50]!
+        ? const Color(0xFF3A1F1F)
         : isExpired
-            ? Colors.orange[50]!
-            : Colors.green[50]!;
+            ? const Color(0xFF3A1F1F)
+            : const Color(0xFF1F3A22);
 
     final statusText = isUnpaid
-        ? 'Payment Pending'
+        ? 'PAYMENT PENDING'
         : isExpired
-            ? 'Expired ${remainingDays?.abs() ?? 0} days ago'
-            : '${remainingDays ?? 0} days remaining';
+            ? 'EXPIRED ${remainingDays?.abs() ?? 0} DAYS AGO'
+            : '${remainingDays ?? 0} DAYS REMAINING';
 
     final planName = _getMembershipPlanName(student);
+    final srNo = student.data['Sr_No']?.toString() ?? student.id;
 
     return Container(
       margin: EdgeInsets.all(16.w),
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(16.w),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: const Color(0xFF1A1A1A),
+        borderRadius: BorderRadius.circular(8.w),
+        border: Border.all(color: Colors.white.withOpacity(0.08), width: 1),
       ),
       child: Column(
         children: [
+          // Row 1: Profile Image + Name + Status Tag
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Profile image container
               Container(
-                width: 80.w,
-                height: 80.w,
+                width: 90.w,
+                height: 90.w,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
+                  borderRadius: BorderRadius.circular(4.w),
                   border: Border.all(color: statusColor, width: 2.w),
                 ),
-                child: ClipOval(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(2.w),
                   child: student.imageUrl != null
                       ? CachedNetworkImage(
                           imageUrl: student.imageUrl!,
-                          cacheKey: 'member_${student.data['Sr_No'] ?? student.id}_header',
+                          cacheKey: 'member_${student.data['Sr_No'] ?? student.id}_header_new',
                           fit: BoxFit.cover,
                           placeholder: (context, url) => _buildFallbackAvatar(student.name, statusBgColor, statusColor),
                           errorWidget: (context, url, error) => _buildFallbackAvatar(student.name, statusBgColor, statusColor),
@@ -470,54 +457,58 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
                 ),
               ),
               SizedBox(width: 16.w),
+              // Name and ID details
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      student.name,
-                      style: TextStyle(
-                        fontSize: 20.sp,
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.onSurface,
+                      student.name.toUpperCase(),
+                      style: GoogleFonts.anton(
+                        textStyle: TextStyle(
+                          fontSize: 22.sp,
+                          color: Colors.white,
+                          letterSpacing: 0.5,
+                          height: 1.1,
+                        ),
                       ),
                     ),
                     SizedBox(height: 4.h),
                     Text(
-                      planName,
-                      style: TextStyle(
-                        fontSize: 13.sp,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w500,
+                      'ID: $srNo • JOINED: ${student.joiningDate != null ? _dateFormatter.format(student.joiningDate!).toUpperCase() : "N/A"}',
+                      style: GoogleFonts.jetBrainsMono(
+                        fontSize: 10.sp,
+                        color: const Color(0xFFC4C9AC),
                       ),
                     ),
-                    SizedBox(height: 8.h),
+                    SizedBox(height: 12.h),
+                    // Status Badge
                     Container(
-                      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+                      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
                       decoration: BoxDecoration(
                         color: statusBgColor,
-                        borderRadius: BorderRadius.circular(8.w),
-                        border: Border.all(color: statusColor.withValues(alpha: 0.3)),
+                        borderRadius: BorderRadius.circular(2.w),
+                        border: Border.all(color: statusColor.withOpacity(0.3)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            isUnpaid
-                                ? Icons.warning_amber_rounded
-                                : isExpired
-                                    ? Icons.cancel_outlined
-                                    : Icons.check_circle_outline,
-                            size: 14.w,
-                            color: statusColor,
+                          Container(
+                            width: 6.w,
+                            height: 6.w,
+                            decoration: BoxDecoration(
+                              color: statusColor,
+                              shape: BoxShape.circle,
+                            ),
                           ),
                           SizedBox(width: 6.w),
                           Text(
                             statusText,
-                            style: TextStyle(
-                              fontSize: 11.sp,
+                            style: GoogleFonts.jetBrainsMono(
+                              fontSize: 9.sp,
                               fontWeight: FontWeight.bold,
                               color: statusColor,
+                              letterSpacing: 0.5,
                             ),
                           ),
                         ],
@@ -528,92 +519,144 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
               ),
             ],
           ),
+
+          SizedBox(height: 20.h),
+          Divider(color: Colors.white.withOpacity(0.05), height: 1),
           SizedBox(height: 16.h),
-          Divider(color: Theme.of(context).colorScheme.outlineVariant, height: 1),
-          SizedBox(height: 12.h),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+
+          // Metrics grid: Plan, Fee, Joining Date, Expiry Date
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10.h,
+            crossAxisSpacing: 10.w,
+            childAspectRatio: 2.2,
             children: [
-              if (student.contactNumber.isNotEmpty) ...[
-                _buildActionCircle(
-                  context,
-                  Icons.phone_outlined,
-                  'Call',
-                  Colors.blue,
-                  () => _makeCall(student.contactNumber),
-                ),
-                _buildActionCircle(
-                  context,
-                  Icons.chat_bubble_outline,
-                  'WhatsApp',
-                  Colors.green,
-                  () => SharingUtils.sendWhatsApp(context, student),
-                ),
-                _buildActionCircle(
-                  context,
-                  Icons.message_outlined,
-                  'SMS',
-                  Colors.amber,
-                  () => SharingUtils.sendSms(context, student),
-                ),
-              ],
-              if (isUnpaid)
-                _buildActionCircle(
-                  context,
-                  Icons.account_balance_wallet_outlined,
-                  'Pay Now',
-                  Colors.teal,
-                  () => _showCollectPaymentDialog(context, student),
-                ),
+              _buildMetricItem('PLAN', planName.toUpperCase()),
+              _buildMetricItem('FEES', '₹${student.membershipFees.toStringAsFixed(0)}'),
+              _buildMetricItem(
+                'JOINING DATE',
+                student.joiningDate != null ? _dateFormatter.format(student.joiningDate!) : 'N/A',
+              ),
+              _buildMetricItem(
+                'EXPIRY DATE',
+                student.membershipExpiryDate != null ? _dateFormatter.format(student.membershipExpiryDate!) : 'N/A',
+                valueColor: isExpired ? const Color(0xFFFFA5A5) : const Color(0xFFC3F400),
+              ),
             ],
           ),
+
+          if (isUnpaid || isExpired) ...[
+            SizedBox(height: 16.h),
+            Divider(color: Colors.white.withOpacity(0.05), height: 1),
+            SizedBox(height: 12.h),
+            Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: ElevatedButton.icon(
+                    onPressed: () async {
+                      final result = await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => RenewalPage(member: student),
+                        ),
+                      );
+                      if (result == true) {
+                        _refreshHistory();
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFC3F400),
+                      foregroundColor: const Color(0xFF161E00),
+                      padding: EdgeInsets.symmetric(vertical: 12.h),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6.w),
+                      ),
+                      elevation: 0,
+                    ),
+                    icon: Icon(Icons.account_balance_wallet_outlined, size: 16.w),
+                    label: Text(
+                      isUnpaid ? 'COLLECT PAYMENT' : 'RENEW MEMBERSHIP',
+                      style: GoogleFonts.anton(fontSize: 12.sp, letterSpacing: 0.5),
+                    ),
+                  ),
+                ),
+                SizedBox(width: 8.w),
+                Container(
+                  width: 44.w,
+                  height: 44.w,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1F3A22),
+                    borderRadius: BorderRadius.circular(6.w),
+                    border: Border.all(color: const Color(0xFFC3F400).withOpacity(0.3)),
+                  ),
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    onPressed: () => SharingUtils.sendWhatsApp(context, student),
+                    icon: Icon(Icons.chat, color: const Color(0xFFC3F400), size: 18.w),
+                    tooltip: 'Send WhatsApp Reminder',
+                  ),
+                ),
+                SizedBox(width: 8.w),
+                Container(
+                  width: 44.w,
+                  height: 44.w,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF131313),
+                    borderRadius: BorderRadius.circular(6.w),
+                    border: Border.all(color: Colors.white.withOpacity(0.05)),
+                  ),
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    onPressed: () => SharingUtils.sendSms(context, student),
+                    icon: Icon(Icons.message_outlined, color: const Color(0xFF8E9379), size: 18.w),
+                    tooltip: 'Send SMS Reminder',
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildActionCircle(
-    BuildContext context,
-    IconData icon,
-    String label,
-    Color color,
-    VoidCallback onTap,
-  ) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8.w),
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 44.w,
-                height: 44.w,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  icon,
-                  size: 20.w,
-                  color: color,
-                ),
-              ),
-              SizedBox(height: 4.h),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11.sp,
-                  fontWeight: FontWeight.w600,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+  Widget _buildMetricItem(String label, String value, {Color? valueColor}) {
+    return Container(
+      padding: EdgeInsets.all(8.w),
+      decoration: BoxDecoration(
+        color: const Color(0xFF131313),
+        border: Border.all(color: Colors.white.withOpacity(0.04), width: 1),
+        borderRadius: BorderRadius.circular(4.w),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            label,
+            style: GoogleFonts.jetBrainsMono(
+              fontSize: 8.sp,
+              color: const Color(0xFF8E9379),
+              fontWeight: FontWeight.bold,
+            ),
           ),
-        ),
+          SizedBox(height: 2.h),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: GoogleFonts.anton(
+                fontSize: 13.sp,
+                color: valueColor ?? Colors.white,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -625,10 +668,11 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
       child: Center(
         child: Text(
           initials,
-          style: TextStyle(
+          style: GoogleFonts.anton(
             fontSize: 24.sp,
             fontWeight: FontWeight.bold,
             color: textColor,
+            letterSpacing: 1,
           ),
         ),
       ),
@@ -646,7 +690,7 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
         children: [
           _buildInfoSection(
             context,
-            'Basic Details',
+            'BASIC DETAILS',
             Icons.info_outline,
             [
               _buildDetailItem(context, 'Serial Number', srNo.isNotEmpty ? srNo : 'Not Set'),
@@ -657,7 +701,7 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
           SizedBox(height: 16.h),
           _buildInfoSection(
             context,
-            'Membership Details',
+            'MEMBERSHIP DETAILS',
             Icons.card_membership_outlined,
             [
               _buildDetailItem(
@@ -676,7 +720,7 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
                 context,
                 'Payment Date',
                 student.paymentDate != null ? _dateFormatter.format(student.paymentDate!) : 'Payment Pending',
-                valueColor: student.paymentDate == null ? Colors.red[700] : null,
+                valueColor: student.paymentDate == null ? const Color(0xFFFFA5A5) : null,
               ),
               _buildDetailItem(
                 context,
@@ -702,23 +746,23 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
       width: double.infinity,
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12.w),
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+        color: const Color(0xFF1A1A1A),
+        borderRadius: BorderRadius.circular(8.w),
+        border: Border.all(color: Colors.white.withOpacity(0.08)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, size: 20.w, color: Theme.of(context).colorScheme.primary),
+              Icon(icon, size: 20.w, color: const Color(0xFFC3F400)),
               SizedBox(width: 8.w),
               Text(
                 title,
-                style: TextStyle(
-                  fontSize: 15.sp,
-                  fontWeight: FontWeight.bold,
-                  color: Theme.of(context).colorScheme.onSurface,
+                style: GoogleFonts.anton(
+                  fontSize: 14.sp,
+                  color: Colors.white,
+                  letterSpacing: 0.5,
                 ),
               ),
             ],
@@ -744,10 +788,11 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
           SizedBox(
             width: 130.w,
             child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 13.sp,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              label.toUpperCase(),
+              style: GoogleFonts.jetBrainsMono(
+                fontSize: 11.sp,
+                color: const Color(0xFF8E9379),
+                fontWeight: FontWeight.bold,
               ),
             ),
           ),
@@ -757,7 +802,7 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
               style: TextStyle(
                 fontSize: 13.sp,
                 fontWeight: FontWeight.w600,
-                color: valueColor ?? Theme.of(context).colorScheme.onSurface,
+                color: valueColor ?? const Color(0xFFE5E2E1),
               ),
             ),
           ),
@@ -790,23 +835,23 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
       width: double.infinity,
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12.w),
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+        color: const Color(0xFF1A1A1A),
+        borderRadius: BorderRadius.circular(8.w),
+        border: Border.all(color: Colors.white.withOpacity(0.08)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.fitness_center, size: 20.w, color: Theme.of(context).colorScheme.primary),
+              Icon(Icons.fitness_center, size: 20.w, color: const Color(0xFFC3F400)),
               SizedBox(width: 8.w),
               Text(
-                'Subscribed Training Plans',
-                style: TextStyle(
-                  fontSize: 15.sp,
-                  fontWeight: FontWeight.bold,
-                  color: Theme.of(context).colorScheme.onSurface,
+                'SUBSCRIBED TRAINING PLANS',
+                style: GoogleFonts.anton(
+                  fontSize: 14.sp,
+                  color: Colors.white,
+                  letterSpacing: 0.5,
                 ),
               ),
             ],
@@ -814,8 +859,8 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
           SizedBox(height: 12.h),
           if (hasWt) ...[
             Text(
-              'Weight Training',
-              style: TextStyle(fontSize: 12.sp, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+              'WEIGHT TRAINING',
+              style: GoogleFonts.jetBrainsMono(fontSize: 11.sp, fontWeight: FontWeight.bold, color: const Color(0xFFC3F400)),
             ),
             SizedBox(height: 6.h),
             ...wtPlans.entries
@@ -825,8 +870,8 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
           ],
           if (hasCardio) ...[
             Text(
-              'Cardio + Weights',
-              style: TextStyle(fontSize: 12.sp, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+              'CARDIO + WEIGHTS',
+              style: GoogleFonts.jetBrainsMono(fontSize: 11.sp, fontWeight: FontWeight.bold, color: const Color(0xFFC3F400)),
             ),
             SizedBox(height: 6.h),
             ...cardioPlans.entries
@@ -843,14 +888,15 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
       margin: EdgeInsets.symmetric(vertical: 4.h),
       padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(8.w),
+        color: const Color(0xFF131313),
+        borderRadius: BorderRadius.circular(4.w),
+        border: Border.all(color: Colors.white.withOpacity(0.04)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(name, style: TextStyle(fontSize: 13.sp, color: Theme.of(context).colorScheme.onSurface)),
-          Text('₹$rate', style: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.bold, color: Colors.green[800])),
+          Text(name.toUpperCase(), style: GoogleFonts.jetBrainsMono(fontSize: 11.sp, color: const Color(0xFFE5E2E1))),
+          Text('₹$rate', style: GoogleFonts.anton(fontSize: 13.sp, color: const Color(0xFFC3F400))),
         ],
       ),
     );
@@ -862,7 +908,7 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(
-            child: CircularProgressIndicator(),
+            child: CircularProgressIndicator(color: Color(0xFFC3F400)),
           );
         }
 
@@ -873,7 +919,7 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
               child: Text(
                 'Failed to load history:\n${snapshot.error}',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.red[700], fontSize: 13.sp),
+                style: TextStyle(color: Colors.red[300], fontSize: 13.sp),
               ),
             ),
           );
@@ -885,18 +931,17 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.history_toggle_off, size: 48.w, color: Colors.grey[400]),
+                Icon(Icons.history_toggle_off, size: 48.w, color: const Color(0xFF8E9379)),
                 SizedBox(height: 12.h),
                 Text(
                   'No past membership records found.',
-                  style: TextStyle(color: Colors.grey[500], fontSize: 13.sp),
+                  style: GoogleFonts.anton(color: const Color(0xFF8E9379), fontSize: 13.sp, letterSpacing: 0.5),
                 ),
               ],
             ),
           );
         }
 
-        // Sort descending by start date (latest cycle first)
         history.sort((a, b) => b.startDate.compareTo(a.startDate));
 
         return ListView.builder(
@@ -914,7 +959,8 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
 
   Widget _buildTimelineItem(BuildContext context, MembershipHistoryModel item, bool isLast) {
     final hasPaid = item.paymentDate != null;
-    final dotColor = hasPaid ? Colors.green[600]! : Colors.red[600]!;
+    final dotColor = hasPaid ? const Color(0xFFC3F400) : const Color(0xFFFFA5A5);
+    final dotBg = hasPaid ? const Color(0xFF1F3A22) : const Color(0xFF3A1F1F);
 
     return IntrinsicHeight(
       child: Row(
@@ -929,22 +975,15 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
                 height: 14.w,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: dotColor,
-                  border: Border.all(color: Colors.white, width: 2.w),
-                  boxShadow: [
-                    BoxShadow(
-                      color: dotColor.withValues(alpha: 0.3),
-                      blurRadius: 4,
-                      spreadRadius: 1,
-                    )
-                  ],
+                  color: dotBg,
+                  border: Border.all(color: dotColor, width: 2.w),
                 ),
               ),
               if (!isLast)
                 Expanded(
                   child: Container(
                     width: 2.w,
-                    color: Theme.of(context).colorScheme.outlineVariant,
+                    color: Colors.white.withOpacity(0.08),
                   ),
                 ),
             ],
@@ -956,9 +995,9 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
               margin: EdgeInsets.only(bottom: 16.h),
               padding: EdgeInsets.all(12.w),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(12.w),
-                border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                color: const Color(0xFF1A1A1A),
+                borderRadius: BorderRadius.circular(8.w),
+                border: Border.all(color: Colors.white.withOpacity(0.08)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -967,25 +1006,25 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        item.planName ?? 'Renewed Membership',
-                        style: TextStyle(
-                          fontSize: 14.sp,
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.onSurface,
+                        (item.planName ?? 'Renewed Membership').toUpperCase(),
+                        style: GoogleFonts.anton(
+                          fontSize: 13.sp,
+                          color: Colors.white,
+                          letterSpacing: 0.5,
                         ),
                       ),
                       Container(
                         padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 2.h),
                         decoration: BoxDecoration(
-                          color: hasPaid ? Colors.green[50] : Colors.red[50],
-                          borderRadius: BorderRadius.circular(6.w),
+                          color: dotBg,
+                          borderRadius: BorderRadius.circular(2.w),
                         ),
                         child: Text(
-                          hasPaid ? 'Paid' : 'Unpaid',
-                          style: TextStyle(
-                            fontSize: 10.sp,
+                          hasPaid ? 'PAID' : 'UNPAID',
+                          style: GoogleFonts.jetBrainsMono(
+                            fontSize: 9.sp,
                             fontWeight: FontWeight.bold,
-                            color: hasPaid ? Colors.green[700] : Colors.red[700],
+                            color: dotColor,
                           ),
                         ),
                       ),
@@ -994,10 +1033,9 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
                   SizedBox(height: 6.h),
                   Text(
                     '${_dateFormatter.format(item.startDate)}  to  ${_dateFormatter.format(item.endDate)}',
-                    style: TextStyle(
-                      fontSize: 12.sp,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w500,
+                    style: GoogleFonts.jetBrainsMono(
+                      fontSize: 11.sp,
+                      color: const Color(0xFFC4C9AC),
                     ),
                   ),
                   SizedBox(height: 8.h),
@@ -1006,17 +1044,17 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
                     children: [
                       Text(
                         'Amount: ₹${item.membershipFees.toStringAsFixed(0)}',
-                        style: TextStyle(
+                        style: GoogleFonts.anton(
                           fontSize: 12.sp,
-                          color: Colors.green[800],
-                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFFC3F400),
+                          letterSpacing: 0.5,
                         ),
                       ),
                       Text(
                         hasPaid ? 'Paid on: ${_dateFormatter.format(item.paymentDate!)}' : 'Payment Pending',
-                        style: TextStyle(
-                          fontSize: 11.sp,
-                          color: hasPaid ? Colors.grey[600] : Colors.red[700],
+                        style: GoogleFonts.jetBrainsMono(
+                          fontSize: 10.sp,
+                          color: hasPaid ? const Color(0xFF8E9379) : const Color(0xFFFFA5A5),
                           fontWeight: hasPaid ? FontWeight.normal : FontWeight.bold,
                         ),
                       ),
@@ -1043,35 +1081,47 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (builderContext, setDialogState) => AlertDialog(
-          title: Text('Delete Member', style: TextStyle(fontSize: 18.sp)),
+          title: Text('DELETE MEMBER', style: GoogleFonts.anton(letterSpacing: 1)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'This will permanently delete ${student.name}.\n\n'
-                'Type "${student.name}" to confirm:',
-                style: TextStyle(fontSize: 14.sp),
+                'This will permanently delete ${student.name.toUpperCase()}.\n\n'
+                'Type the name to confirm:',
+                style: TextStyle(fontSize: 13.sp),
               ),
               SizedBox(height: 12.h),
               TextField(
                 controller: confirmController,
                 decoration: InputDecoration(
                   hintText: 'Type member name here',
-                  hintStyle: TextStyle(
-                    fontSize: 13.sp,
-                    color: Colors.grey[400],
+                  hintStyle: GoogleFonts.jetBrainsMono(
+                    fontSize: 12.sp,
+                    color: const Color(0xFF8E9379),
                   ),
                   errorText: errorText,
+                  errorStyle: const TextStyle(color: Color(0xFFFFA5A5)),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(6.w),
+                    borderRadius: BorderRadius.circular(4.w),
+                    borderSide: const BorderSide(color: Colors.white10),
                   ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(4.w),
+                    borderSide: const BorderSide(color: Colors.white10),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(4.w),
+                    borderSide: const BorderSide(color: Color(0xFFC3F400), width: 1.5),
+                  ),
+                  filled: true,
+                  fillColor: const Color(0xFF131313),
                   contentPadding: EdgeInsets.symmetric(
                     horizontal: 12.w,
                     vertical: 10.h,
                   ),
                 ),
-                style: TextStyle(fontSize: 14.sp),
+                style: GoogleFonts.jetBrainsMono(fontSize: 13.sp, color: Colors.white, fontWeight: FontWeight.bold),
                 autofocus: true,
               ),
             ],
@@ -1079,14 +1129,13 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: Text('Cancel', style: TextStyle(fontSize: 14.sp)),
+              child: Text('CANCEL', style: GoogleFonts.anton(color: Colors.white70)),
             ),
             ElevatedButton(
               onPressed: () async {
-                if (confirmController.text.trim() != student.name) {
+                if (confirmController.text.trim().toLowerCase() != student.name.trim().toLowerCase()) {
                   setDialogState(() {
-                    errorText =
-                        'Name does not match. Please type "${student.name}" exactly.';
+                    errorText = 'Name does not match.';
                   });
                   return;
                 }
@@ -1106,10 +1155,13 @@ class _MemberDetailPageState extends State<MemberDetailPage> {
                 }
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
-                foregroundColor: Colors.white,
+                backgroundColor: const Color(0xFFFFA5A5),
+                foregroundColor: const Color(0xFF690005),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4.w),
+                ),
               ),
-              child: Text('Delete', style: TextStyle(fontSize: 14.sp)),
+              child: Text('DELETE', style: GoogleFonts.anton()),
             ),
           ],
         ),

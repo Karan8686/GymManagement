@@ -1,17 +1,18 @@
 import 'dart:async';
-
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:expressive_refresh/expressive_refresh.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:provider/provider.dart' as legacy_provider;
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:fluttertoast/fluttertoast.dart';
 import '../viewmodels/member_viewmodel.dart';
 import '../models/member.dart';
+import 'renewal_page.dart';
 
 class PaginatedAnalyticsPage extends ConsumerStatefulWidget {
   const PaginatedAnalyticsPage({super.key});
@@ -93,464 +94,7 @@ class _PaginatedAnalyticsPageState extends ConsumerState<PaginatedAnalyticsPage>
     return DateTime(year, month, day);
   }
 
-  Future<void> _showPaymentDialog(BuildContext context, Member member) async {
-    String? currentSelection;
-    for (final plan in _feePlans.keys) {
-      final storedValue = member.data[plan]?.toString().trim();
-      if (storedValue == _feePlans[plan]!.toString()) {
-        currentSelection = plan;
-        break;
-      }
-    }
 
-    final today = DateTime.now();
-    DateTime selectedPaymentDate = today;
-    DateTime selectedStartDate = member.membershipExpiryDate != null
-        ? member.membershipExpiryDate!.add(const Duration(days: 1))
-        : DateTime.now();
-
-    final defaultMonths = currentSelection != null
-        ? _planToMonths[currentSelection] ?? 1
-        : 1;
-    DateTime selectedExpiryDate = _addMonths(
-      selectedStartDate,
-      defaultMonths,
-    ).subtract(const Duration(days: 1));
-
-    final monthsController = TextEditingController(
-      text: defaultMonths.toString(),
-    );
-    final startController = TextEditingController(
-      text: _dateFormatter.format(selectedStartDate),
-    );
-    final expiryController = TextEditingController(
-      text: _dateFormatter.format(selectedExpiryDate),
-    );
-    final paymentDateController = TextEditingController(
-      text: _dateFormatter.format(selectedPaymentDate),
-    );
-
-    bool isUpdating = false;
-
-    void _recalculateExpiry(StateSetter setDialogState) {
-      final months = int.tryParse(monthsController.text) ?? 1;
-      if (months <= 0) return;
-      final newExpiry = _addMonths(
-        selectedStartDate,
-        months,
-      ).subtract(const Duration(days: 1));
-      setDialogState(() {
-        selectedExpiryDate = newExpiry;
-        expiryController.text = _dateFormatter.format(newExpiry);
-      });
-    }
-
-    final result = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) {
-        return PopScope(
-          canPop: true,
-          onPopInvokedWithResult: (didPop, result) async {
-            FocusManager.instance.primaryFocus?.unfocus();
-          },
-          child: StatefulBuilder(
-            builder: (builderContext, setDialogState) {
-              return AlertDialog(
-                title: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Update Payment',
-                      style: TextStyle(
-                        fontSize: 18.sp,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    SizedBox(height: 4.h),
-                    Text(
-                      member.name,
-                      style: TextStyle(
-                        fontSize: 13.sp,
-                        color: Colors.grey[600],
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-                contentPadding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 0),
-                content: GestureDetector(
-                  onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildLabel('Select Membership Plan'),
-                        SizedBox(height: 8.h),
-                        DropdownButtonFormField<String>(
-                          value: currentSelection,
-                          decoration: _inputDecoration(),
-                          items: _feePlans.entries.map((e) {
-                            return DropdownMenuItem(
-                              value: e.key,
-                              child: Text(
-                                '${e.key} (₹${e.value})',
-                                style: TextStyle(fontSize: 13.sp),
-                              ),
-                            );
-                          }).toList(),
-                          onChanged: (String? selectedPlan) {
-                            if (selectedPlan == null) return;
-                            final months = _planToMonths[selectedPlan] ?? 1;
-                            setDialogState(() {
-                              currentSelection = selectedPlan;
-                              monthsController.text = months.toString();
-                              _recalculateExpiry(setDialogState);
-                            });
-                          },
-                        ),
-                        SizedBox(height: 12.h),
-                        _buildLabel('Months'),
-                        SizedBox(height: 6.h),
-                        TextField(
-                          controller: monthsController,
-                          decoration: _inputDecoration(
-                            hintText: 'e.g. 1, 3, 6, 12',
-                            prefixIcon: Icon(Icons.calendar_month, size: 18.w),
-                          ),
-                          keyboardType: TextInputType.number,
-                          style: TextStyle(fontSize: 13.sp),
-                          onChanged: (value) =>
-                              _recalculateExpiry(setDialogState),
-                        ),
-                        SizedBox(height: 12.h),
-                        _buildLabel('Payment Date'),
-                        SizedBox(height: 4.h),
-                        Text(
-                          'The date when payment was received (usually today).',
-                          style: TextStyle(
-                            fontSize: 11.sp,
-                            color: Colors.grey[500],
-                            fontStyle: FontStyle.italic,
-                          ),
-                        ),
-                        SizedBox(height: 8.h),
-                        _buildDatePickerField(
-                          'Payment Date',
-                          selectedPaymentDate,
-                          Icons.payment_outlined,
-                          () async {
-                            FocusManager.instance.primaryFocus?.unfocus();
-                            await Future.delayed(
-                              const Duration(milliseconds: 100),
-                            );
-                            if (!builderContext.mounted) return;
-                            final date = await showDatePicker(
-                              context: builderContext,
-                              initialDate: selectedPaymentDate,
-                              firstDate: DateTime(2020),
-                              lastDate: DateTime(2030),
-                            );
-                            if (date != null && builderContext.mounted) {
-                              setDialogState(() {
-                                selectedPaymentDate = date;
-                                paymentDateController.text = _dateFormatter
-                                    .format(date);
-                              });
-                            }
-                          },
-                        ),
-                        SizedBox(height: 12.h),
-                        _buildLabel('Membership Period'),
-                        SizedBox(height: 4.h),
-                        Text(
-                          'Starts the day after old expiry. Ends on the last day of the period.',
-                          style: TextStyle(
-                            fontSize: 11.sp,
-                            color: Colors.grey[500],
-                            fontStyle: FontStyle.italic,
-                          ),
-                        ),
-                        SizedBox(height: 8.h),
-                        _buildDatePickerField(
-                          'Start Date',
-                          selectedStartDate,
-                          Icons.start,
-                          () async {
-                            FocusManager.instance.primaryFocus?.unfocus();
-                            await Future.delayed(
-                              const Duration(milliseconds: 100),
-                            );
-                            if (!builderContext.mounted) return;
-                            final date = await showDatePicker(
-                              context: builderContext,
-                              initialDate: selectedStartDate,
-                              firstDate: DateTime(2020),
-                              lastDate: DateTime(2030),
-                            );
-                            if (date != null && builderContext.mounted) {
-                              setDialogState(() {
-                                selectedStartDate = date;
-                                startController.text = _dateFormatter.format(
-                                  date,
-                                );
-                                _recalculateExpiry(setDialogState);
-                              });
-                            }
-                          },
-                        ),
-                        SizedBox(height: 10.h),
-                        _buildDatePickerField(
-                          'New Expiry Date',
-                          selectedExpiryDate,
-                          Icons.event_busy,
-                          () async {
-                            FocusManager.instance.primaryFocus?.unfocus();
-                            await Future.delayed(
-                              const Duration(milliseconds: 100),
-                            );
-                            if (!builderContext.mounted) return;
-                            final date = await showDatePicker(
-                              context: builderContext,
-                              initialDate: selectedExpiryDate,
-                              firstDate: selectedStartDate,
-                              lastDate: DateTime(2030),
-                            );
-                            if (date != null && builderContext.mounted) {
-                              setDialogState(() {
-                                selectedExpiryDate = date;
-                                expiryController.text = _dateFormatter.format(
-                                  date,
-                                );
-                              });
-                            }
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                actionsPadding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 16.h),
-                actions: [
-                  TextButton(
-                    onPressed: () async {
-                      FocusManager.instance.primaryFocus?.unfocus();
-                      await Future.delayed(const Duration(milliseconds: 100));
-                      if (dialogContext.mounted)
-                        Navigator.of(dialogContext).pop(false);
-                    },
-                    style: TextButton.styleFrom(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 20.w,
-                        vertical: 10.h,
-                      ),
-                    ),
-                    child: Text(
-                      'Cancel',
-                      style: TextStyle(color: Colors.black87, fontSize: 13.sp),
-                    ),
-                  ),
-                  SizedBox(width: 6.w),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: isUpdating
-                          ? Colors.grey[400]
-                          : Colors.black87,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 24.w,
-                        vertical: 10.h,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(6.w),
-                      ),
-                    ),
-                    onPressed: isUpdating
-                        ? null
-                        : () async {
-                            if (currentSelection == null) {
-                              _showSnackBar(
-                                builderContext,
-                                'Please select a membership plan',
-                                isError: true,
-                              );
-                              return;
-                            }
-                            final months = int.tryParse(monthsController.text);
-                            if (months == null || months <= 0) {
-                              _showSnackBar(
-                                builderContext,
-                                'Please enter valid months',
-                                isError: true,
-                              );
-                              return;
-                            }
-                            setDialogState(() => isUpdating = true);
-                            try {
-                              final updatedData = Map<String, dynamic>.from(
-                                member.data,
-                              );
-
-                              for (final plan in _feePlans.keys) {
-                                updatedData[plan] = '';
-                              }
-                              updatedData[currentSelection!] =
-                                  _feePlans[currentSelection]!.toString();
-                              updatedData['Months'] = monthsController.text;
-                              updatedData['Start_Date'] = startController.text;
-                              updatedData['Due_Date'] = expiryController.text;
-                              updatedData['Payment_Date'] =
-                                  paymentDateController.text;
-
-                              final updatedMember = member.copyWith(
-                                rawData: updatedData,
-                                joiningDate: selectedStartDate,
-                                membershipExpiryDate: selectedExpiryDate,
-                              );
-
-                              final viewModel = legacy_provider.Provider.of<MemberViewModel>(
-                                builderContext,
-                                listen: false,
-                              );
-                              await viewModel.updateMember(updatedMember);
-
-                              if (builderContext.mounted) {
-                                await Future.delayed(
-                                  const Duration(milliseconds: 100),
-                                );
-                                if (dialogContext.mounted)
-                                  Navigator.of(dialogContext).pop(true);
-                              }
-                            } catch (e) {
-                              if (builderContext.mounted) {
-                                setDialogState(() => isUpdating = false);
-                                _showSnackBar(
-                                  builderContext,
-                                  'Failed to update: $e',
-                                  isError: true,
-                                );
-                              }
-                            }
-                          },
-                    child: isUpdating
-                        ? SizedBox(
-                            width: 14.w,
-                            height: 14.w,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.w,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                Colors.white,
-                              ),
-                            ),
-                          )
-                        : Text('Update', style: TextStyle(fontSize: 13.sp)),
-                  ),
-                ],
-              );
-            },
-          ),
-        );
-      },
-    );
-
-    monthsController.dispose();
-    startController.dispose();
-    expiryController.dispose();
-    paymentDateController.dispose();
-
-    if (result == true && mounted) {
-      _showSnackBar(context, 'Payment updated successfully');
-      // ✅ No reloadMembers()
-    }
-  }
-
-  Widget _buildLabel(String text) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontSize: 12.sp,
-        fontWeight: FontWeight.w600,
-        color: Colors.grey[700],
-      ),
-    );
-  }
-
-  InputDecoration _inputDecoration({String? hintText, Widget? prefixIcon}) {
-    return InputDecoration(
-      hintText: hintText,
-      hintStyle: TextStyle(fontSize: 12.sp, color: Colors.grey[400]),
-      prefixIcon: prefixIcon,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6.w),
-        borderSide: BorderSide(color: Colors.grey[300]!),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6.w),
-        borderSide: BorderSide(color: Colors.grey[300]!),
-      ),
-      filled: true,
-      fillColor: Colors.grey[50],
-      contentPadding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 12.h),
-    );
-  }
-
-  Widget _buildDatePickerField(
-    String label,
-    DateTime date,
-    IconData icon,
-    VoidCallback onTap,
-  ) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(6.w),
-        child: Container(
-          padding: EdgeInsets.all(10.w),
-          decoration: BoxDecoration(
-            border: Border.all(color: Colors.grey[300]!),
-            borderRadius: BorderRadius.circular(6.w),
-          ),
-          child: Row(
-            children: [
-              Icon(icon, size: 18.w, color: Colors.grey[600]),
-              SizedBox(width: 10.w),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 11.sp,
-                        color: Colors.grey[600],
-                      ),
-                    ),
-                    SizedBox(height: 2.h),
-                    Text(
-                      _dateFormatter.format(date),
-                      style: TextStyle(
-                        fontSize: 13.sp,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.black87,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                Icons.calendar_today_outlined,
-                size: 16.w,
-                color: Colors.grey[500],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
   void _showSnackBar(
     BuildContext context,
@@ -560,13 +104,11 @@ class _PaginatedAnalyticsPageState extends ConsumerState<PaginatedAnalyticsPage>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message, style: TextStyle(fontSize: 13.sp)),
-        backgroundColor: isError ? Colors.red : Colors.green,
-        duration: const Duration(seconds: 2),
+        backgroundColor: isError ? Colors.red : const Color(0xFFC3F400),
+        behavior: SnackBarBehavior.floating,
       ),
     );
   }
-
-  // ===== WhatsApp + SMS (RESTORED) =====
 
   String? _normalizePhone(String contact) {
     final digits = contact.replaceAll(RegExp(r'[^\d]'), '');
@@ -598,7 +140,6 @@ LIONS GYM''';
     final message = _buildReminderMessage(member);
     await Clipboard.setData(ClipboardData(text: message));
 
-    // ✅ FIXED: No space in URL
     final url = Uri.parse('https://wa.me/$phone?');
 
     if (await canLaunchUrl(url)) {
@@ -612,27 +153,6 @@ LIONS GYM''';
       );
     } else {
       _showSnackBar(context, "Could not open WhatsApp", isError: true);
-    }
-  }
-
-  Future<void> _sendSms(Member member) async {
-    final phone = _normalizePhone(member.contactNumber);
-    if (phone == null) {
-      _showSnackBar(context, "Invalid phone number", isError: true);
-      return;
-    }
-
-    final message = _buildReminderMessage(member);
-    final smsUri = Uri(
-      scheme: 'sms',
-      path: phone,
-      queryParameters: {'body': message},
-    );
-
-    if (await canLaunchUrl(smsUri)) {
-      await launchUrl(smsUri);
-    } else {
-      _showSnackBar(context, "SMS app not found", isError: true);
     }
   }
 
@@ -663,16 +183,18 @@ LIONS GYM''';
       }
     }
 
-    Widget _buildInitialsAvatar(String name) {
+    Widget buildInitialsAvatar(String name) {
+      final initials = name.split(' ').map((e) => e.isNotEmpty ? e[0] : '').take(2).join().toUpperCase();
       return Container(
-        color: Colors.red[50],
+        color: const Color(0xFF3A1F1F),
         child: Center(
           child: Text(
-            name.isNotEmpty ? name[0].toUpperCase() : '?',
-            style: TextStyle(
-              color: Colors.red[700],
+            initials.isNotEmpty ? initials : '?',
+            style: GoogleFonts.anton(
+              color: const Color(0xFFFFA5A5),
               fontWeight: FontWeight.w600,
-              fontSize: 14.sp,
+              fontSize: 18.sp,
+              letterSpacing: 1,
             ),
           ),
         ),
@@ -680,9 +202,15 @@ LIONS GYM''';
     }
 
     final imageUrl = member.imageUrl;
+    final srNo = member.data['Sr_No']?.toString() ?? member.id;
 
-    return Card(
-      margin: EdgeInsets.only(bottom: 10.h),
+    return Container(
+      margin: EdgeInsets.only(bottom: 12.h),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1A1A1A),
+        border: Border.all(color: Colors.white.withOpacity(0.08), width: 1),
+        borderRadius: BorderRadius.circular(8.w),
+      ),
       child: AnimatedSize(
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeInOut,
@@ -700,110 +228,112 @@ LIONS GYM''';
                 _expandedIds.value = ids;
               },
               child: Padding(
-                padding: EdgeInsets.all(12.w),
+                padding: EdgeInsets.all(16.w),
                 child: Row(
                   children: [
-                    SizedBox(
-                      width: 60.w,
-                      height: 60.w,
-                      child: ClipOval(
+                    // Avatar
+                    Container(
+                      width: 48.w,
+                      height: 48.w,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(4.w),
+                        border: Border.all(color: Colors.white.withOpacity(0.1), width: 1),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(3.w),
                         child: imageUrl != null
                             ? CachedNetworkImage(
                                 imageUrl: imageUrl,
-                                maxWidthDiskCache: 200,
-                                maxHeightDiskCache: 200,
-                                memCacheWidth: 200,
-                                memCacheHeight: 200,
                                 fit: BoxFit.cover,
-                                fadeInDuration: const Duration(milliseconds: 200),
-                                placeholder: (context, url) =>
-                                    _buildInitialsAvatar(member.name),
-                                errorWidget: (context, url, error) {
-                                  debugPrint(
-                                    '⚠️ Failed to load analytics image: $url - Error: $error',
-                                  );
-                                  return _buildInitialsAvatar(member.name);
-                                },
+                                placeholder: (context, url) => buildInitialsAvatar(member.name),
+                                errorWidget: (context, url, error) => buildInitialsAvatar(member.name),
                               )
-                            : Container(
-                                color: Colors.red[50],
-                                child: Center(
-                                  child: Text(
-                                    member.name.isNotEmpty
-                                        ? member.name[0].toUpperCase()
-                                        : '?',
-                                    style: TextStyle(
-                                      color: Colors.red[700],
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 14.sp,
-                                    ),
-                                  ),
-                                ),
-                              ),
+                            : buildInitialsAvatar(member.name),
                       ),
                     ),
-                    SizedBox(width: 10.w),
+                    SizedBox(width: 12.w),
+                    // Name & Details
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            member.name,
-                            style: TextStyle(
-                              fontSize: 14.sp,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.black87,
+                            member.name.toUpperCase(),
+                            style: GoogleFonts.anton(
+                              textStyle: TextStyle(
+                                fontSize: 16.sp,
+                                color: Colors.white,
+                                letterSpacing: 0.5,
+                                height: 1.2,
+                              ),
                             ),
                           ),
                           SizedBox(height: 2.h),
                           Text(
-                            'Plan: $planName',
-                            style: TextStyle(
-                              fontSize: 12.sp,
-                              color: Colors.grey[600],
+                            'ID: $srNo',
+                            style: GoogleFonts.jetBrainsMono(
+                              textStyle: TextStyle(
+                                fontSize: 11.sp,
+                                color: const Color(0xFFC4C9AC),
+                              ),
                             ),
                           ),
                           SizedBox(height: 2.h),
                           Text(
-                            'Expired: $daysExpired days ago',
-                            style: TextStyle(
-                              fontSize: 11.sp,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.red[700],
+                            'EXPIRED: $daysExpired Days Ago'.toUpperCase(),
+                            style: GoogleFonts.jetBrainsMono(
+                              textStyle: TextStyle(
+                                fontSize: 10.sp,
+                                fontWeight: FontWeight.bold,
+                                color: const Color(0xFFFFA5A5),
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
+                    // Actions row
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton(
-                          icon: Icon(Icons.payment_outlined, size: 18.w),
-                          color: Colors.black54,
-                          tooltip: 'Update Payment',
-                          padding: EdgeInsets.zero,
-                          constraints: BoxConstraints(),
-                          onPressed: () => _showPaymentDialog(context, member),
+                          icon: Icon(Icons.sync, size: 20.w, color: const Color(0xFFC3F400)),
+                          tooltip: 'Renew Membership',
+                          onPressed: () async {
+                            final result = await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => RenewalPage(member: member),
+                              ),
+                            );
+                            if (result == true && context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Membership renewed successfully'),
+                                  backgroundColor: Color(0xFFC3F400),
+                                ),
+                              );
+                            }
+                          },
+                          style: IconButton.styleFrom(
+                            backgroundColor: const Color(0xFFC3F400).withOpacity(0.1),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(4.w),
+                            ),
+                          ),
                         ),
                         if (member.contactNumber.isNotEmpty) ...[
-                          SizedBox(width: 6.w),
+                          SizedBox(width: 8.w),
                           IconButton(
-                            icon: Icon(Icons.chat, size: 18.w),
-                            color: Colors.green[700],
-                            tooltip: 'WhatsApp',
-                            padding: EdgeInsets.zero,
-                            constraints: BoxConstraints(),
+                            icon: Icon(Icons.chat_bubble_outline, size: 20.w, color: const Color(0xFF25D366)),
+                            tooltip: 'Send WhatsApp',
                             onPressed: () => _sendWhatsApp(member),
-                          ),
-                          SizedBox(width: 6.w),
-                          IconButton(
-                            icon: Icon(Icons.message_outlined, size: 18.w),
-                            color: Colors.blue[700],
-                            tooltip: 'SMS',
-                            padding: EdgeInsets.zero,
-                            constraints: BoxConstraints(),
-                            onPressed: () => _sendSms(member),
+                            style: IconButton.styleFrom(
+                              backgroundColor: const Color(0xFF25D366).withOpacity(0.1),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(4.w),
+                              ),
+                            ),
                           ),
                         ],
                       ],
@@ -812,12 +342,14 @@ LIONS GYM''';
                 ),
               ),
             ),
+    
             if (isExpanded) ...[
-              SizedBox(height: 10.h),
-              Divider(color: Colors.grey[300], height: 1.h),
-              SizedBox(height: 10.h),
               Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12.w),
+                padding: EdgeInsets.symmetric(horizontal: 16.w),
+                child: Divider(color: Colors.white.withOpacity(0.05), height: 1),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 16.h),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -825,44 +357,39 @@ LIONS GYM''';
                       children: [
                         Expanded(
                           child: _buildInfoItem(
+                            'Plan Type',
+                            planName.replaceAll('_', ' ').toUpperCase(),
+                            const Color(0xFFE5E2E1),
+                          ),
+                        ),
+                        Expanded(
+                          child: _buildInfoItem(
                             'Membership Fee',
                             '₹${member.membershipFees.toStringAsFixed(0)}',
-                            Colors.black87,
-                          ),
-                        ),
-                        Expanded(
-                          child: _buildInfoItem(
-                            'Days Expired',
-                            '$daysExpired days',
-                            Colors.red[700]!,
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 6.h),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildInfoItem(
-                            'Expired On',
-                            expiryDate != null
-                                ? _dateFormatter.format(expiryDate)
-                                : 'N/A',
-                            Colors.grey[700]!,
-                          ),
-                        ),
-                        Expanded(
-                          child: _buildInfoItem(
-                            'Contact',
-                            member.contactNumber.isNotEmpty
-                                ? member.contactNumber
-                                : 'N/A',
-                            Colors.grey[700]!,
+                            const Color(0xFFC3F400),
                           ),
                         ),
                       ],
                     ),
                     SizedBox(height: 12.h),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildInfoItem(
+                            'Expired On',
+                            expiryDate != null ? _dateFormatter.format(expiryDate) : 'N/A',
+                            const Color(0xFFFFA5A5),
+                          ),
+                        ),
+                        Expanded(
+                          child: _buildInfoItem(
+                            'Contact Number',
+                            member.contactNumber.isNotEmpty ? member.contactNumber : 'N/A',
+                            const Color(0xFFE5E2E1),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -878,8 +405,12 @@ LIONS GYM''';
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          label,
-          style: TextStyle(fontSize: 11.sp, color: Colors.grey[600]),
+          label.toUpperCase(),
+          style: GoogleFonts.jetBrainsMono(
+            fontSize: 9.sp,
+            color: const Color(0xFF8E9379),
+            fontWeight: FontWeight.bold,
+          ),
         ),
         SizedBox(height: 2.h),
         Text(
@@ -897,31 +428,30 @@ LIONS GYM''';
   Widget _buildFilterChip(ExpiryRange range) {
     final isSelected = _selectedRange == range;
     return ChoiceChip(
-      label: Text(range.label),
+      label: Text(range.label.toUpperCase()),
       selected: isSelected,
       onSelected: (selected) {
         if (selected) {
           setState(() {
             _selectedRange = range;
           });
-          // ✅ Trigger pagination reset
-          context.read<MemberViewModel>().resetExpiredPagination(
+          legacy_provider.Provider.of<MemberViewModel>(context, listen: false).resetExpiredPagination(
             search: _searchQuery,
             range: range,
           );
         }
       },
-      labelStyle: TextStyle(
-        fontSize: 11.sp,
-        fontWeight: FontWeight.w500,
-        color: isSelected ? Colors.white : Colors.black87,
+      labelStyle: GoogleFonts.jetBrainsMono(
+        fontSize: 10.sp,
+        fontWeight: FontWeight.bold,
+        color: isSelected ? const Color(0xFF161E00) : const Color(0xFFE5E2E1),
       ),
-      backgroundColor: Colors.grey[100],
-      selectedColor: const Color(0xFF1E293B),
+      backgroundColor: const Color(0xFF131313),
+      selectedColor: const Color(0xFFC3F400),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20.w),
+        borderRadius: BorderRadius.circular(4.w),
         side: BorderSide(
-          color: isSelected ? const Color(0xFF1E293B) : Colors.grey[300]!,
+          color: isSelected ? const Color(0xFFC3F400) : Colors.white.withOpacity(0.08),
           width: 1,
         ),
       ),
@@ -935,7 +465,8 @@ LIONS GYM''';
       builder: (context, viewModel, child) {
         if (!viewModel.isUploadComplete) {
           return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+            backgroundColor: Color(0xFF0A0A0A),
+            body: Center(child: CircularProgressIndicator(color: Color(0xFFC3F400))),
           );
         }
 
@@ -945,18 +476,18 @@ LIONS GYM''';
         );
 
         return Scaffold(
-          backgroundColor: Colors.grey[50],
+          backgroundColor: const Color(0xFF0A0A0A),
           appBar: AppBar(
             title: _isSearching
                 ? TextField(
                     controller: _searchController,
                     autofocus: true,
-                    style: TextStyle(color: Colors.black87, fontSize: 14.sp),
+                    style: GoogleFonts.jetBrainsMono(color: Colors.white, fontSize: 13.sp, fontWeight: FontWeight.bold),
                     decoration: InputDecoration(
-                      hintText: 'Search by name or phone...',
-                      hintStyle: TextStyle(
-                        color: Colors.black38,
-                        fontSize: 14.sp,
+                      hintText: 'SEARCH BY NAME OR PHONE...',
+                      hintStyle: GoogleFonts.jetBrainsMono(
+                        color: const Color(0xFF8E9379),
+                        fontSize: 12.sp,
                       ),
                       border: InputBorder.none,
                     ),
@@ -968,29 +499,27 @@ LIONS GYM''';
                           if (mounted) {
                             final query = value.trim();
                             setState(() => _searchQuery = query);
-                            // ✅ Trigger search
-                            context
-                                .read<MemberViewModel>()
-                                .resetExpiredPagination(
-                                  search: query,
-                                  range: _selectedRange,
-                                );
+                            viewModel.resetExpiredPagination(
+                              search: query,
+                              range: _selectedRange,
+                            );
                           }
                         },
                       );
                     },
                   )
-                : Text("Expired Members", style: TextStyle(fontSize: 16.sp)),
+                : Text("EXPIRED MEMBERS", style: GoogleFonts.anton(letterSpacing: 1.5)),
             centerTitle: false,
             bottom: PreferredSize(
               preferredSize: Size.fromHeight(1.h),
-              child: Divider(height: 1.h, thickness: 1.h, color: Colors.grey[100]),
+              child: Divider(height: 1.h, thickness: 1.h, color: Colors.white.withOpacity(0.05)),
             ),
             actions: [
               IconButton(
                 icon: Icon(
                   _isSearching ? Icons.close : Icons.search,
                   size: 20.w,
+                  color: const Color(0xFFC3F400),
                 ),
                 onPressed: () {
                   setState(() {
@@ -998,8 +527,7 @@ LIONS GYM''';
                     if (!_isSearching) {
                       _searchQuery = '';
                       _searchController.clear();
-                      // ✅ Reset search
-                      context.read<MemberViewModel>().resetExpiredPagination(
+                      viewModel.resetExpiredPagination(
                         search: '',
                         range: _selectedRange,
                       );
@@ -1011,9 +539,10 @@ LIONS GYM''';
           ),
           body: Column(
             children: [
+              // Filter Chips
               Container(
-                height: 40.h,
-                color: Colors.white,
+                height: 44.h,
+                color: const Color(0xFF0A0A0A),
                 child: ListView(
                   scrollDirection: Axis.horizontal,
                   padding: EdgeInsets.symmetric(
@@ -1029,16 +558,18 @@ LIONS GYM''';
                   ],
                 ),
               ),
+
+              // Info Banner
               Container(
-                color: Colors.white,
-                padding: EdgeInsets.fromLTRB(12.w, 6.h, 12.w, 12.h),
+                color: const Color(0xFF0A0A0A),
+                padding: EdgeInsets.fromLTRB(12.w, 4.h, 12.w, 12.h),
                 child: Container(
                   width: double.infinity,
                   padding: EdgeInsets.all(12.w),
                   decoration: BoxDecoration(
-                    color: Colors.red[50],
-                    borderRadius: BorderRadius.circular(6.w),
-                    border: Border.all(color: Colors.red[200]!),
+                    color: const Color(0xFF131313),
+                    borderRadius: BorderRadius.circular(4.w),
+                    border: Border.all(color: Colors.red.withOpacity(0.2), width: 1),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1047,16 +578,16 @@ LIONS GYM''';
                         children: [
                           Icon(
                             Icons.warning_amber_rounded,
-                            color: Colors.red[700],
+                            color: const Color(0xFFFFA5A5),
                             size: 18.w,
                           ),
                           SizedBox(width: 6.w),
                           Text(
-                            'Expired: ${filteredMembers.length}',
-                            style: TextStyle(
-                              fontSize: 14.sp,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.red[900],
+                            'EXPIRED: ${filteredMembers.length}',
+                            style: GoogleFonts.jetBrainsMono(
+                              fontSize: 13.sp,
+                              fontWeight: FontWeight.bold,
+                              color: const Color(0xFFFFA5A5),
                             ),
                           ),
                         ],
@@ -1064,31 +595,33 @@ LIONS GYM''';
                       SizedBox(height: 4.h),
                       Text(
                         _selectedRange == null || _selectedRange!.label == 'All'
-                            ? "Within 90 days of expiry (after 90 days = inactive)"
-                            : "Showing members expired in: ${_selectedRange!.label}",
+                            ? "Within 90 days of expiry (after 90 days = inactive)."
+                            : "Showing members expired in: ${_selectedRange!.label.toUpperCase()}",
                         style: TextStyle(
                           fontSize: 12.sp,
-                          color: Colors.red[700],
+                          color: const Color(0xFF8E9379),
                         ),
                       ),
                     ],
                   ),
                 ),
               ),
+
+              // List
               Expanded(
                 child: viewModel.isLoading
                     ? const Center(
-                        child: CircularProgressIndicator(),
+                        child: CircularProgressIndicator(color: Color(0xFFC3F400)),
                       )
                     : filteredMembers.isEmpty
                     ? ExpressiveRefreshIndicator(
-                        color: Theme.of(context).colorScheme.primary,
-                        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                        color: const Color(0xFFC3F400),
+                        backgroundColor: const Color(0xFF131313),
                         onRefresh: () async => await viewModel.reloadMembers(),
                         child: ListView(
                           children: [
                             SizedBox(
-                              height: MediaQuery.of(context).size.height * 0.6,
+                              height: MediaQuery.of(context).size.height * 0.5,
                               child: Center(
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
@@ -1096,28 +629,16 @@ LIONS GYM''';
                                     Icon(
                                       Icons.check_circle_outline,
                                       size: 56.w,
-                                      color: Colors.green[300],
+                                      color: const Color(0xFF8E9379),
                                     ),
                                     SizedBox(height: 12.h),
                                     Text(
                                       'No expired members',
                                       style: TextStyle(
                                         fontSize: 14.sp,
-                                        color: Colors.grey[600],
-                                        fontWeight: FontWeight.w500,
+                                        color: const Color(0xFF8E9379),
                                       ),
                                     ),
-                                    if (_searchQuery.isNotEmpty ||
-                                        _selectedRange?.label != 'All') ...[
-                                      SizedBox(height: 6.h),
-                                      Text(
-                                        'Try adjusting your filters',
-                                        style: TextStyle(
-                                          fontSize: 12.sp,
-                                          color: Colors.grey[500],
-                                        ),
-                                      ),
-                                    ],
                                   ],
                                 ),
                               ),
@@ -1126,8 +647,8 @@ LIONS GYM''';
                         ),
                       )
                     : ExpressiveRefreshIndicator(
-                        color: Theme.of(context).colorScheme.primary,
-                        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                        color: const Color(0xFFC3F400),
+                        backgroundColor: const Color(0xFF131313),
                         onRefresh: () async {
                           await viewModel.reloadMembers();
                           viewModel.resetExpiredPagination(
@@ -1137,32 +658,28 @@ LIONS GYM''';
                         },
                         child: ValueListenableBuilder<Set<String>>(
                           valueListenable: _expandedIds,
-                          builder: (_, expandedIds, __) {
-                            final displayedMembers =
-                                viewModel.displayedExpiredMembers;
+                          builder: (context, expandedIds, child) {
+                            final displayedMembers = viewModel.displayedExpiredMembers;
 
                             return ListView.builder(
                               addAutomaticKeepAlives: false,
                               addRepaintBoundaries: true,
                               cacheExtent: 1000.0,
-                              padding: EdgeInsets.all(12.w),
-                              itemCount:
-                                  displayedMembers.length +
-                                  (viewModel.hasMoreExpiredMembers ? 1 : 0),
+                              padding: EdgeInsets.fromLTRB(12.w, 0, 12.w, 80.h),
+                              itemCount: displayedMembers.length + (viewModel.hasMoreExpiredMembers ? 1 : 0),
                               itemBuilder: (context, index) {
                                 if (index == displayedMembers.length) {
                                   if (viewModel.hasMoreExpiredMembers) {
-                                    WidgetsBinding.instance
-                                        .addPostFrameCallback((_) {
-                                          viewModel.loadNextExpiredPage(
-                                            search: _searchQuery,
-                                            range: _selectedRange,
-                                          );
-                                        });
+                                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                                      viewModel.loadNextExpiredPage(
+                                        search: _searchQuery,
+                                        range: _selectedRange,
+                                      );
+                                    });
                                     return Padding(
                                       padding: EdgeInsets.all(16.w),
-                                      child: Center(
-                                        child: const CircularProgressIndicator(),
+                                      child: const Center(
+                                        child: CircularProgressIndicator(color: Color(0xFFC3F400)),
                                       ),
                                     );
                                   }

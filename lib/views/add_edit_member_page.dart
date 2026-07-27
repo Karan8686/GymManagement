@@ -4,6 +4,7 @@ import 'package:classes/core/supabase/supabase_storage_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../viewmodels/member_viewmodel.dart';
 import '../models/member.dart';
 import 'package:intl/intl.dart';
@@ -153,18 +154,17 @@ class _AddEditMemberPageState extends State<AddEditMemberPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: const Color(0xFF0A0A0A),
       appBar: AppBar(
         title: Text(
-          widget.studentId != null ? 'Edit Member' : 'Add Member',
-          style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.w600),
+          widget.studentId != null ? 'EDIT MEMBER' : 'ADD MEMBER',
+          style: GoogleFonts.anton(fontSize: 18.sp, color: const Color(0xFFC3F400), letterSpacing: 1),
         ),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         bottom: PreferredSize(
           preferredSize: Size.fromHeight(1.h),
-          child: Container(height: 1.h, color: Colors.grey[300]),
+          child: Divider(height: 1.h, thickness: 1.h, color: Colors.white.withOpacity(0.05)),
         ),
       ),
       body: Consumer<MemberViewModel>(
@@ -271,11 +271,11 @@ class _AddEditMemberPageState extends State<AddEditMemberPage> {
             children: [
               CircleAvatar(
                 radius: 46.w,
-                backgroundColor: Colors.grey[200],
+                backgroundColor: const Color(0xFF131313),
                 backgroundImage:
                     _profileImage != null ? FileImage(_profileImage!) : null,
                 child: _profileImage == null
-                    ? Icon(Icons.person, size: 42.w, color: Colors.grey[500])
+                    ? Icon(Icons.person, size: 42.w, color: const Color(0xFF8E9379))
                     : null,
               ),
             ],
@@ -287,14 +287,14 @@ class _AddEditMemberPageState extends State<AddEditMemberPage> {
           children: [
             TextButton.icon(
               onPressed: _pickFromCamera,
-              icon: Icon(Icons.camera_alt_outlined, size: 18.w),
-              label: Text('Click photo', style: TextStyle(fontSize: 12.sp)),
+              icon: Icon(Icons.camera_alt_outlined, size: 18.w, color: const Color(0xFFC3F400)),
+              label: Text('Click photo', style: GoogleFonts.anton(fontSize: 12.sp, color: const Color(0xFFC3F400), letterSpacing: 0.5)),
             ),
             SizedBox(width: 8.w),
             TextButton.icon(
               onPressed: _pickFromGallery,
-              icon: Icon(Icons.photo_library_outlined, size: 18.w),
-              label: Text('Select file', style: TextStyle(fontSize: 12.sp)),
+              icon: Icon(Icons.photo_library_outlined, size: 18.w, color: const Color(0xFFC3F400)),
+              label: Text('Select file', style: GoogleFonts.anton(fontSize: 12.sp, color: const Color(0xFFC3F400), letterSpacing: 0.5)),
             ),
           ],
         ),
@@ -338,20 +338,24 @@ class _AddEditMemberPageState extends State<AddEditMemberPage> {
         controller: _controllers[column],
         decoration: InputDecoration(
           labelText: column,
-          labelStyle: TextStyle(fontSize: 13.sp, color: Colors.grey),
+          labelStyle: GoogleFonts.jetBrainsMono(fontSize: 13.sp, color: const Color(0xFF8E9379), fontWeight: FontWeight.bold),
           hintText: 'Enter months (max 12)',
-          hintStyle: TextStyle(fontSize: 11.sp, color: Colors.grey[400]),
+          hintStyle: TextStyle(fontSize: 11.sp, color: const Color(0xFF8E9379).withOpacity(0.5)),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(6.w),
-            borderSide: BorderSide(color: Colors.grey[300]!),
+            borderSide: BorderSide(color: Colors.white.withOpacity(0.04)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(6.w),
+            borderSide: const BorderSide(color: Color(0xFFC3F400)),
           ),
           filled: true,
-          fillColor: Colors.white,
-          prefixIcon: Icon(Icons.calendar_month, size: 18.w, color: Colors.grey),
+          fillColor: const Color(0xFF131313),
+          prefixIcon: Icon(Icons.calendar_month, size: 18.w, color: const Color(0xFF8E9379)),
           suffixIcon: isRequired ? Icon(Icons.circle, color: Colors.red, size: 6.w) : null,
           contentPadding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
         ),
-        style: TextStyle(fontSize: 12.sp, color: Colors.black87),
+        style: GoogleFonts.jetBrainsMono(fontSize: 12.sp, color: Colors.white, fontWeight: FontWeight.bold),
         keyboardType: TextInputType.number,
         onChanged: (value) => _updateExpiryDateFromMonths(),
         validator: (value) {
@@ -388,21 +392,27 @@ class _AddEditMemberPageState extends State<AddEditMemberPage> {
             controller: _controllers[column],
             decoration: InputDecoration(
               labelText: column,
+              labelStyle: GoogleFonts.jetBrainsMono(fontSize: 13.sp, color: const Color(0xFF8E9379), fontWeight: FontWeight.bold),
               hintText: 'Select date',
+              hintStyle: TextStyle(fontSize: 11.sp, color: const Color(0xFF8E9379).withOpacity(0.5)),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(6.w),
-                borderSide: BorderSide(color: Colors.grey[300]!),
+                borderSide: BorderSide(color: Colors.white.withOpacity(0.04)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(6.w),
+                borderSide: const BorderSide(color: Color(0xFFC3F400)),
               ),
               filled: true,
-              fillColor: Colors.white,
-              prefixIcon: Icon(Icons.calendar_today_outlined, size: 18.w, color: Colors.grey),
+              fillColor: const Color(0xFF131313),
+              prefixIcon: Icon(Icons.calendar_today_outlined, size: 18.w, color: const Color(0xFF8E9379)),
               suffixIcon: isRequired
                   ? Icon(Icons.circle, color: Colors.red, size: 6.w)
                   : null,
               contentPadding:
                   EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
             ),
-            style: TextStyle(fontSize: 12.sp, color: Colors.black87),
+            style: GoogleFonts.jetBrainsMono(fontSize: 12.sp, color: Colors.white, fontWeight: FontWeight.bold),
             validator: (value) {
               if (isRequired && (value == null || value.trim().isEmpty)) {
                 return '$column is required';
@@ -417,39 +427,47 @@ class _AddEditMemberPageState extends State<AddEditMemberPage> {
 
   Widget _buildTextFormField(
       String column, bool isRequired, bool isCalculated, bool isSerialNumber) {
+    final isDisabled = isCalculated || isSerialNumber;
     return Padding(
       padding: EdgeInsets.only(bottom: 8.h),
       child: TextFormField(
         controller: _controllers[column],
-        enabled: !isCalculated && !isSerialNumber,
-        readOnly: isCalculated || isSerialNumber,
+        enabled: !isDisabled,
+        readOnly: isDisabled,
         decoration: InputDecoration(
           labelText: column,
+          labelStyle: GoogleFonts.jetBrainsMono(fontSize: 13.sp, color: const Color(0xFF8E9379), fontWeight: FontWeight.bold),
           hintText: isCalculated
               ? 'Auto-calculated'
               : isSerialNumber
                   ? 'Auto-generated'
                   : 'Enter ${column.toLowerCase()}',
+          hintStyle: TextStyle(fontSize: 11.sp, color: const Color(0xFF8E9379).withOpacity(0.5)),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(6.w),
-            borderSide: BorderSide(color: Colors.grey[300]!),
+            borderSide: BorderSide(color: Colors.white.withOpacity(0.04)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(6.w),
+            borderSide: const BorderSide(color: Color(0xFFC3F400)),
           ),
           filled: true,
-          fillColor: isCalculated || isSerialNumber
-              ? Colors.grey[100]
-              : Colors.white,
-          prefixIcon: Icon(_getFieldIcon(column), size: 18.w),
+          fillColor: isDisabled
+              ? const Color(0xFF0F0F0F)
+              : const Color(0xFF131313),
+          prefixIcon: Icon(_getFieldIcon(column), size: 18.w, color: const Color(0xFF8E9379)),
           suffixIcon: isRequired
               ? Icon(Icons.circle, color: Colors.red, size: 6.w)
               : null,
           contentPadding:
               EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
         ),
-        style: TextStyle(
+        style: GoogleFonts.jetBrainsMono(
           fontSize: 12.sp,
-          color: isCalculated || isSerialNumber
-              ? Colors.grey[600]
-              : Colors.black87,
+          color: isDisabled
+              ? const Color(0xFF8E9379)
+              : Colors.white,
+          fontWeight: FontWeight.bold,
         ),
         validator: (value) => _validateField(column, value, isRequired),
         keyboardType: _getKeyboardType(column),
@@ -487,11 +505,11 @@ class _AddEditMemberPageState extends State<AddEditMemberPage> {
       lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
       builder: (context, child) => Theme(
         data: Theme.of(context).copyWith(
-          colorScheme: const ColorScheme.light(
-            primary: Colors.black87,
-            onPrimary: Colors.white,
-            surface: Colors.white,
-            onSurface: Colors.black87,
+          colorScheme: const ColorScheme.dark(
+            primary: Color(0xFFC3F400),
+            onPrimary: Color(0xFF161E00),
+            surface: Color(0xFF131313),
+            onSurface: Colors.white,
           ),
         ),
         child: child!,
@@ -570,21 +588,30 @@ class _AddEditMemberPageState extends State<AddEditMemberPage> {
       padding: EdgeInsets.only(bottom: 8.h),
       child: DropdownButtonFormField<String>(
         initialValue: currentSelection,
+        dropdownColor: const Color(0xFF131313),
         decoration: InputDecoration(
           labelText: 'Select Membership Plan',
+          labelStyle: GoogleFonts.jetBrainsMono(fontSize: 13.sp, color: const Color(0xFF8E9379), fontWeight: FontWeight.bold),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(6.w),
-            borderSide: BorderSide(color: Colors.grey[300]!),
+            borderSide: BorderSide(color: Colors.white.withOpacity(0.04)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(6.w),
+            borderSide: const BorderSide(color: Color(0xFFC3F400)),
           ),
           filled: true,
-          fillColor: Colors.white,
-          prefixIcon: Icon(Icons.list_alt, size: 18.w, color: Colors.grey),
+          fillColor: const Color(0xFF131313),
+          prefixIcon: Icon(Icons.list_alt, size: 18.w, color: const Color(0xFF8E9379)),
           contentPadding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
         ),
         items: _feePlans.entries.map((e) {
           return DropdownMenuItem(
             value: e.key,
-            child: Text('${e.key} (₹${e.value})'),
+            child: Text(
+              '${e.key.replaceAll('_', ' ')} (₹${e.value})',
+              style: TextStyle(color: Colors.white, fontSize: 12.sp),
+            ),
           );
         }).toList(),
         onChanged: (String? selectedPlan) {
@@ -659,23 +686,23 @@ class _AddEditMemberPageState extends State<AddEditMemberPage> {
     return Container(
       padding: EdgeInsets.all(12.w),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: const Color(0xFF131313),
         borderRadius: BorderRadius.circular(6.w),
-        border: Border.all(color: Colors.grey[300]!),
+        border: Border.all(color: Colors.white.withOpacity(0.04)),
       ),
       child: Row(
         children: [
           Container(
             padding: EdgeInsets.all(10.w),
             decoration: BoxDecoration(
-              color: Colors.grey[100],
+              color: const Color(0xFF1E2600),
               borderRadius: BorderRadius.circular(6.w),
             ),
             child: Icon(
               widget.studentId != null
                   ? Icons.edit_outlined
                   : Icons.person_add_outlined,
-              color: Colors.black87,
+              color: const Color(0xFFC3F400),
               size: 20.w,
             ),
           ),
@@ -685,18 +712,18 @@ class _AddEditMemberPageState extends State<AddEditMemberPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  widget.studentId != null ? 'Edit Member' : 'Add New Member',
-                  style: TextStyle(
+                  widget.studentId != null ? 'EDIT MEMBER' : 'ADD NEW MEMBER',
+                  style: GoogleFonts.anton(
                       fontSize: 16.sp,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.black87),
+                      color: Colors.white,
+                      letterSpacing: 0.5),
                 ),
                 SizedBox(height: 2.h),
                 Text(
                   widget.studentId != null
                       ? 'Update member information'
                       : 'Fill in the member details below',
-                  style: TextStyle(fontSize: 12.sp, color: Colors.grey[600]),
+                  style: GoogleFonts.jetBrainsMono(fontSize: 11.sp, color: const Color(0xFF8E9379)),
                 ),
               ],
             ),
@@ -710,8 +737,8 @@ class _AddEditMemberPageState extends State<AddEditMemberPage> {
     return Container(
       padding: EdgeInsets.all(12.w),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Colors.grey[300]!)),
+        color: const Color(0xFF131313),
+        border: Border(top: BorderSide(color: Colors.white.withOpacity(0.05))),
       ),
       child: SafeArea(
         child: Row(
@@ -721,15 +748,15 @@ class _AddEditMemberPageState extends State<AddEditMemberPage> {
                 onPressed: _isSaving ? null : () => Navigator.pop(context),
                 style: OutlinedButton.styleFrom(
                   padding: EdgeInsets.symmetric(vertical: 12.h),
-                  side: BorderSide(color: Colors.grey[400]!),
+                  side: BorderSide(color: Colors.white.withOpacity(0.1)),
                   shape:
                       RoundedRectangleBorder(borderRadius: BorderRadius.circular(6.w)),
                 ),
-                child: Text('Cancel',
-                    style: TextStyle(
+                child: Text('CANCEL',
+                    style: GoogleFonts.anton(
                         fontSize: 14.sp,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.black87)),
+                        color: Colors.white70,
+                        letterSpacing: 0.5)),
               ),
             ),
             SizedBox(width: 8.w),
@@ -737,8 +764,8 @@ class _AddEditMemberPageState extends State<AddEditMemberPage> {
               child: ElevatedButton(
                 onPressed: _isSaving ? null : () => _saveMember(viewModel),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _isSaving ? Colors.grey[400] : Colors.black87,
-                  foregroundColor: Colors.white,
+                  backgroundColor: _isSaving ? Colors.grey[800] : const Color(0xFFC3F400),
+                  foregroundColor: const Color(0xFF161E00),
                   padding: EdgeInsets.symmetric(vertical: 12.h),
                   shape:
                       RoundedRectangleBorder(borderRadius: BorderRadius.circular(6.w)),
@@ -746,9 +773,9 @@ class _AddEditMemberPageState extends State<AddEditMemberPage> {
                 ),
                 child: Text(
                   _isSaving
-                      ? 'Saving...'
-                      : (widget.studentId != null ? 'Update' : 'Save'),
-                  style: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.w500),
+                      ? 'SAVING...'
+                      : (widget.studentId != null ? 'UPDATE' : 'SAVE'),
+                  style: GoogleFonts.anton(fontSize: 14.sp, letterSpacing: 0.5),
                 ),
               ),
             ),
