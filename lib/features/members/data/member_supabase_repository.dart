@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/supabase/result.dart';
+import '../../../services/audit_service.dart';
 import '../../../utils/logger.dart';
 import '../domain/member.dart';
 import '../domain/member_repository.dart';
@@ -12,7 +13,7 @@ class MemberSupabaseRepository implements MemberRepository {
   MemberSupabaseRepository(this._client);
 
   @override
-  Future<Result<List<MemberModel>>> fetchAllMembers() async {
+  Future<Result<List<Member>>> fetchAllMembers() async {
     try {
       Logger.d('SupabaseRepo', 'Fetching all members from $_tableName');
       final response = await _client
@@ -21,7 +22,7 @@ class MemberSupabaseRepository implements MemberRepository {
           .order('created_at', ascending: false);
 
       final members = (response as List)
-          .map((json) => MemberModel.fromSupabase(json as Map<String, dynamic>))
+          .map((json) => Member.fromSupabase(json as Map<String, dynamic>))
           .toList();
 
       Logger.i('SupabaseRepo', 'Fetched ${members.length} members from Supabase');
@@ -43,19 +44,17 @@ class MemberSupabaseRepository implements MemberRepository {
   }
 
   @override
-  Stream<List<MemberModel>> streamMembers() {
+  Stream<List<Member>> streamMembers() {
     Logger.d('SupabaseRepo', 'Listening to realtime changes on $_tableName');
     return _client
         .from(_tableName)
         .stream(primaryKey: ['id'])
         .order('created_at', ascending: false)
-        .map((list) => list
-            .map((json) => MemberModel.fromSupabase(json))
-            .toList());
+        .map((list) => list.map(Member.fromSupabase).toList());
   }
 
   @override
-  Future<Result<MemberModel>> addMember(MemberModel member) async {
+  Future<Result<Member>> addMember(Member member) async {
     try {
       final payload = member.toSupabase();
       payload.remove('id'); // Let Postgres generate UUID
@@ -66,37 +65,46 @@ class MemberSupabaseRepository implements MemberRepository {
           .select()
           .single();
 
-      final created = MemberModel.fromSupabase(response);
+      final created = Member.fromSupabase(response);
       Logger.i('SupabaseRepo', 'Added member: ${created.name} (${created.id})');
 
       // Auto-stack initial membership history if dates are available
       if (created.joiningDate != null && created.membershipExpiryDate != null) {
-        await addMembershipHistory(MembershipHistoryModel(
+        await addMembershipHistory(MembershipHistory(
           id: '',
           memberId: created.id,
           startDate: created.joiningDate!,
           endDate: created.membershipExpiryDate!,
           paymentDate: created.paymentDate,
           membershipFees: created.membershipFees,
-          planName: 'Initial Plan',
+          planName: created.activePlanName ?? 'Initial Plan',
         ));
       }
 
       return Result.success(created);
     } on PostgrestException catch (e) {
       Logger.e('SupabaseRepo', 'PostgrestException adding member', e);
-      return Result.failure(Failure(message: e.message, code: e.code, originalException: e));
+      return Result.failure(Failure(
+        message: e.message,
+        code: e.code,
+        originalException: e,
+      ));
     } catch (e) {
       Logger.e('SupabaseRepo', 'Error adding member', e);
-      return Result.failure(Failure(message: e.toString(), originalException: e));
+      return Result.failure(Failure(
+        message: e.toString(),
+        originalException: e,
+      ));
     }
   }
 
   @override
-  Future<Result<MemberModel>> updateMember(MemberModel member) async {
+  Future<Result<Member>> updateMember(Member member) async {
     try {
       if (member.id.isEmpty) {
-        return Result.failure(Failure(message: 'Cannot update member with empty ID'));
+        return Result.failure(
+          const Failure(message: 'Cannot update member with empty ID'),
+        );
       }
 
       final payload = member.toSupabase();
@@ -108,34 +116,47 @@ class MemberSupabaseRepository implements MemberRepository {
           .select()
           .single();
 
-      final updated = MemberModel.fromSupabase(response);
+      final updated = Member.fromSupabase(response);
       Logger.i('SupabaseRepo', 'Updated member: ${updated.name}');
+      await AuditService.log(
+        'UPDATE_MEMBER',
+        'Updated ${updated.name} (id: ${updated.id}, fees: ${updated.membershipFees})',
+      );
 
       // Auto-stack membership history entry when dates exist
       if (updated.joiningDate != null && updated.membershipExpiryDate != null) {
-        await addMembershipHistory(MembershipHistoryModel(
+        await addMembershipHistory(MembershipHistory(
           id: '',
           memberId: updated.id,
           startDate: updated.joiningDate!,
           endDate: updated.membershipExpiryDate!,
           paymentDate: updated.paymentDate,
           membershipFees: updated.membershipFees,
-          planName: 'Membership Renewal / Update',
+          planName: updated.activePlanName ?? 'Membership Renewal / Update',
         ));
       }
 
       return Result.success(updated);
     } on PostgrestException catch (e) {
       Logger.e('SupabaseRepo', 'PostgrestException updating member', e);
-      return Result.failure(Failure(message: e.message, code: e.code, originalException: e));
+      return Result.failure(Failure(
+        message: e.message,
+        code: e.code,
+        originalException: e,
+      ));
     } catch (e) {
       Logger.e('SupabaseRepo', 'Error updating member', e);
-      return Result.failure(Failure(message: e.toString(), originalException: e));
+      return Result.failure(Failure(
+        message: e.toString(),
+        originalException: e,
+      ));
     }
   }
 
   @override
-  Future<Result<List<MembershipHistoryModel>>> fetchMembershipHistory(String memberId) async {
+  Future<Result<List<MembershipHistory>>> fetchMembershipHistory(
+    String memberId,
+  ) async {
     try {
       final response = await _client
           .from('membership_history')
@@ -144,18 +165,28 @@ class MemberSupabaseRepository implements MemberRepository {
           .order('start_date', ascending: false);
 
       final historyList = (response as List)
-          .map((json) => MembershipHistoryModel.fromSupabase(json as Map<String, dynamic>))
+          .map((json) =>
+              MembershipHistory.fromSupabase(json as Map<String, dynamic>))
           .toList();
 
       return Result.success(historyList);
     } catch (e) {
-      Logger.e('SupabaseRepo', 'Error fetching membership history for $memberId', e);
-      return Result.failure(Failure(message: e.toString(), originalException: e));
+      Logger.e(
+        'SupabaseRepo',
+        'Error fetching membership history for $memberId',
+        e,
+      );
+      return Result.failure(Failure(
+        message: e.toString(),
+        originalException: e,
+      ));
     }
   }
 
   @override
-  Future<Result<MembershipHistoryModel>> addMembershipHistory(MembershipHistoryModel history) async {
+  Future<Result<MembershipHistory>> addMembershipHistory(
+    MembershipHistory history,
+  ) async {
     try {
       final payload = history.toSupabase();
       payload.remove('id');
@@ -166,11 +197,18 @@ class MemberSupabaseRepository implements MemberRepository {
           .select()
           .single();
 
-      final created = MembershipHistoryModel.fromSupabase(response);
+      final created = MembershipHistory.fromSupabase(response);
       return Result.success(created);
     } catch (e) {
-      Logger.w('SupabaseRepo', 'Could not record membership history (table may be missing)', e);
-      return Result.failure(Failure(message: e.toString(), originalException: e));
+      Logger.w(
+        'SupabaseRepo',
+        'Could not record membership history (table may be missing)',
+        e,
+      );
+      return Result.failure(Failure(
+        message: e.toString(),
+        originalException: e,
+      ));
     }
   }
 
@@ -179,18 +217,26 @@ class MemberSupabaseRepository implements MemberRepository {
     try {
       await _client.from(_tableName).delete().eq('id', id);
       Logger.i('SupabaseRepo', 'Deleted member ID: $id');
+      await AuditService.log('DELETE_MEMBER', 'Deleted member id: $id');
       return Result.success(null);
     } on PostgrestException catch (e) {
       Logger.e('SupabaseRepo', 'PostgrestException deleting member', e);
-      return Result.failure(Failure(message: e.message, code: e.code, originalException: e));
+      return Result.failure(Failure(
+        message: e.message,
+        code: e.code,
+        originalException: e,
+      ));
     } catch (e) {
       Logger.e('SupabaseRepo', 'Error deleting member', e);
-      return Result.failure(Failure(message: e.toString(), originalException: e));
+      return Result.failure(Failure(
+        message: e.toString(),
+        originalException: e,
+      ));
     }
   }
 
   @override
-  Future<Result<List<MemberModel>>> searchMembers(String query) async {
+  Future<Result<List<Member>>> searchMembers(String query) async {
     try {
       if (query.trim().isEmpty) {
         return fetchAllMembers();
@@ -202,19 +248,26 @@ class MemberSupabaseRepository implements MemberRepository {
           .or('name.ilike.%$query%,phone_no.ilike.%$query%');
 
       final members = (response as List)
-          .map((json) => MemberModel.fromSupabase(json as Map<String, dynamic>))
+          .map((json) => Member.fromSupabase(json as Map<String, dynamic>))
           .toList();
 
       return Result.success(members);
     } on PostgrestException catch (e) {
-      return Result.failure(Failure(message: e.message, code: e.code, originalException: e));
+      return Result.failure(Failure(
+        message: e.message,
+        code: e.code,
+        originalException: e,
+      ));
     } catch (e) {
-      return Result.failure(Failure(message: e.toString(), originalException: e));
+      return Result.failure(Failure(
+        message: e.toString(),
+        originalException: e,
+      ));
     }
   }
 
   @override
-  Future<Result<void>> bulkUpsertMembers(List<MemberModel> members) async {
+  Future<Result<void>> bulkUpsertMembers(List<Member> members) async {
     try {
       if (members.isEmpty) return Result.success(null);
 
@@ -227,19 +280,30 @@ class MemberSupabaseRepository implements MemberRepository {
       // Upsert in batches of 100
       const batchSize = 100;
       for (var i = 0; i < payloads.length; i += batchSize) {
-        final end = (i + batchSize < payloads.length) ? i + batchSize : payloads.length;
+        final end =
+            (i + batchSize < payloads.length) ? i + batchSize : payloads.length;
         final batch = payloads.sublist(i, end);
         await _client.from(_tableName).upsert(batch, onConflict: 'sr_no');
       }
 
-      Logger.i('SupabaseRepo', 'Bulk upserted ${members.length} members into Supabase');
+      Logger.i(
+        'SupabaseRepo',
+        'Bulk upserted ${members.length} members into Supabase',
+      );
       return Result.success(null);
     } on PostgrestException catch (e) {
       Logger.e('SupabaseRepo', 'PostgrestException bulk upserting', e);
-      return Result.failure(Failure(message: e.message, code: e.code, originalException: e));
+      return Result.failure(Failure(
+        message: e.message,
+        code: e.code,
+        originalException: e,
+      ));
     } catch (e) {
       Logger.e('SupabaseRepo', 'Error bulk upserting members', e);
-      return Result.failure(Failure(message: e.toString(), originalException: e));
+      return Result.failure(Failure(
+        message: e.toString(),
+        originalException: e,
+      ));
     }
   }
 }

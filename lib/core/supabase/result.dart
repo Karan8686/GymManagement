@@ -22,8 +22,8 @@ class Failure {
 abstract class Result<T> {
   const Result();
 
-  factory Result.success(T data) = Success<T>;
-  factory Result.failure(Failure failure) = Error<T>;
+  const factory Result.success(T data) = Success<T>;
+  const factory Result.failure(Failure failure) = Error<T>;
 
   bool get isSuccess => this is Success<T>;
   bool get isFailure => this is Error<T>;

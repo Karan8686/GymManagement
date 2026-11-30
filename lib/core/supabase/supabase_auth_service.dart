@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../config/env.dart';
 
 class SupabaseAuthService {
   final SupabaseClient _client = Supabase.instance.client;
@@ -10,15 +11,12 @@ class SupabaseAuthService {
   SupabaseAuthService() {
     _googleSignIn = Platform.isIOS
         ? GoogleSignIn(
-            clientId:
-                '869179861968-hvjrh9u6vvgkvg2hipi2mknofbqt4bo3.apps.googleusercontent.com',
-            serverClientId:
-                '869179861968-ooe584qgq2u2c0jkua1gjdmd53fpofea.apps.googleusercontent.com',
+            clientId: Env.googleIosClientId,
+            serverClientId: Env.googleServerClientId,
             scopes: ['email', 'profile'],
           )
         : GoogleSignIn(
-            serverClientId:
-                '869179861968-ooe584qgq2u2c0jkua1gjdmd53fpofea.apps.googleusercontent.com',
+            serverClientId: Env.googleServerClientId,
             scopes: ['email', 'profile'],
           );
   }

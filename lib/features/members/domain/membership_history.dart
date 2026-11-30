@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
+import '../../../core/utils/date_utils.dart';
 
+/// Immutable record of a single membership period or renewal for a [Member].
 @immutable
-class MembershipHistoryModel {
+class MembershipHistory {
   final String id;
   final String memberId;
   final DateTime startDate;
@@ -12,7 +14,7 @@ class MembershipHistoryModel {
   final String? notes;
   final DateTime? createdAt;
 
-  const MembershipHistoryModel({
+  const MembershipHistory({
     required this.id,
     required this.memberId,
     required this.startDate,
@@ -24,26 +26,21 @@ class MembershipHistoryModel {
     this.createdAt,
   });
 
-  factory MembershipHistoryModel.fromSupabase(Map<String, dynamic> json) {
-    DateTime? parseDateTime(dynamic value) {
-      if (value == null) return null;
-      if (value is DateTime) return value;
-      return DateTime.tryParse(value.toString());
-    }
-
+  factory MembershipHistory.fromSupabase(Map<String, dynamic> json) {
     final feeRaw = json['membership_fees'];
-    final fee = feeRaw != null ? (double.tryParse(feeRaw.toString()) ?? 0.0) : 0.0;
+    final fee =
+        feeRaw != null ? (double.tryParse(feeRaw.toString()) ?? 0.0) : 0.0;
 
-    return MembershipHistoryModel(
+    return MembershipHistory(
       id: json['id']?.toString() ?? '',
       memberId: json['member_id']?.toString() ?? '',
-      startDate: parseDateTime(json['start_date']) ?? DateTime.now(),
-      endDate: parseDateTime(json['end_date']) ?? DateTime.now(),
-      paymentDate: parseDateTime(json['payment_date']),
+      startDate: GymDateUtils.parseDate(json['start_date']) ?? DateTime.now(),
+      endDate: GymDateUtils.parseDate(json['end_date']) ?? DateTime.now(),
+      paymentDate: GymDateUtils.parseDate(json['payment_date']),
       membershipFees: fee,
       planName: json['plan_name']?.toString(),
       notes: json['notes']?.toString(),
-      createdAt: parseDateTime(json['created_at']),
+      createdAt: GymDateUtils.parseDate(json['created_at']),
     );
   }
 

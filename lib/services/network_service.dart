@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:http/http.dart' as http;
+import '../utils/logger.dart';
 
 class NetworkService {
   static final NetworkService _instance = NetworkService._internal();
@@ -66,7 +67,6 @@ class NetworkService {
   }
 
   void _logError(String message, Object error) {
-    // Use your Logger if available, e.g., Logger.e('Network', message, error);
-    print('$message: $error');
+    Logger.e('Network', message, error);
   }
 }

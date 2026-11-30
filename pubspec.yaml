@@ -34,8 +34,6 @@ dependencies:
   cupertino_icons: ^1.0.8
   device_info_plus: ^9.1.1
   expressive_refresh: ^0.1.2
-  firebase_auth: ^5.6.2
-  firebase_core: ^3.15.1
   flutter:
     sdk: flutter
   flutter_riverpod: ^2.5.1
@@ -50,7 +48,6 @@ dependencies:
   material3_expressive_loading_indicator: ^0.1.2
   path_provider: ^2.1.2
   permission_handler: ^11.3.0
-  provider: ^6.0.0
   share_plus: ^12.0.1
   shared_preferences: ^2.2.2
   shimmer: ^3.0.0

@@ -1,0 +1,318 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/config/app_theme.dart';
+import '../../../../core/utils/sharing_utils.dart';
+import '../../domain/member.dart';
+import 'status_badge.dart';
+
+/// Card displaying a gym [Member]'s avatar, serial number, name, contact,
+/// active plan badge, [StatusBadge], days remaining/expired, and optional
+/// WhatsApp reminder quick action.
+class MemberCard extends StatelessWidget {
+  final Member member;
+  final VoidCallback? onTap;
+  final VoidCallback? onWhatsAppTap;
+  final bool showWhatsAppAction;
+
+  const MemberCard({
+    super.key,
+    required this.member,
+    this.onTap,
+    this.onWhatsAppTap,
+    this.showWhatsAppAction = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final status = member.status;
+    final isExpiredOrInactive =
+        status == MemberStatus.expired || status == MemberStatus.inactive;
+    final planName = member.activePlanName;
+    final daysText = _daysRemainingText();
+    final daysColor = _daysColor(status);
+    final showWhatsApp = showWhatsAppAction || onWhatsAppTap != null;
+
+    return Material(
+      color: AppTheme.surfaceContainer,
+      borderRadius: BorderRadius.circular(8.w),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8.w),
+        child: Container(
+          padding: EdgeInsets.all(12.w),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8.w),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.08),
+              width: 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              _buildAvatar(isExpiredOrInactive),
+              SizedBox(width: 12.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        if (member.srNo.isNotEmpty) ...[
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 5.w,
+                              vertical: 1.h,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppTheme.surfaceContainerLow,
+                              borderRadius: BorderRadius.circular(4.w),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.08),
+                              ),
+                            ),
+                            child: Text(
+                              '#${member.srNo}',
+                              style: GoogleFonts.jetBrainsMono(
+                                fontSize: 10.sp,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.mutedText,
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: 6.w),
+                        ],
+                        Expanded(
+                          child: Text(
+                            member.name.toUpperCase(),
+                            style: GoogleFonts.anton(
+                              fontSize: 16.sp,
+                              color: Colors.white,
+                              letterSpacing: 0.5,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 4.h),
+                    Row(
+                      children: [
+                        if (member.contactNumber.isNotEmpty) ...[
+                          Icon(
+                            Icons.phone_outlined,
+                            size: 12.w,
+                            color: AppTheme.mutedText,
+                          ),
+                          SizedBox(width: 4.w),
+                          Text(
+                            member.contactNumber,
+                            style: GoogleFonts.jetBrainsMono(
+                              fontSize: 11.sp,
+                              color: AppTheme.mutedText,
+                            ),
+                          ),
+                        ],
+                        if (member.contactNumber.isNotEmpty &&
+                            planName != null) ...[
+                          SizedBox(width: 8.w),
+                          Text(
+                            '•',
+                            style: TextStyle(
+                              fontSize: 11.sp,
+                              color: AppTheme.mutedText,
+                            ),
+                          ),
+                          SizedBox(width: 8.w),
+                        ],
+                        if (planName != null)
+                          Flexible(
+                            child: Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 6.w,
+                                vertical: 1.h,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppTheme.primary.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(4.w),
+                              ),
+                              child: Text(
+                                planName,
+                                style: TextStyle(
+                                  fontSize: 10.sp,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppTheme.primary,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    SizedBox(height: 6.h),
+                    Row(
+                      children: [
+                        StatusBadge(status: status, compact: true),
+                        SizedBox(width: 8.w),
+                        Expanded(
+                          child: Text(
+                            daysText,
+                            style: GoogleFonts.jetBrainsMono(
+                              fontSize: 11.sp,
+                              fontWeight: FontWeight.w600,
+                              color: daysColor,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (showWhatsApp) ...[
+                SizedBox(width: 8.w),
+                _WhatsAppButton(
+                  onTap: onWhatsAppTap ??
+                      () => SharingUtils.sendWhatsApp(context, member),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAvatar(bool isExpiredOrInactive) {
+    final imageUrl = member.imageUrl;
+    final cacheId = member.srNo.isNotEmpty ? member.srNo : member.id;
+
+    return Container(
+      width: 48.w,
+      height: 48.w,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(6.w),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.1),
+          width: 1,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(5.w),
+        child: imageUrl != null && imageUrl.isNotEmpty
+            ? CachedNetworkImage(
+                imageUrl: imageUrl,
+                cacheKey: 'member_${cacheId}_thumb',
+                maxWidthDiskCache: 200,
+                maxHeightDiskCache: 200,
+                memCacheWidth: 200,
+                memCacheHeight: 200,
+                fit: BoxFit.cover,
+                fadeInDuration: const Duration(milliseconds: 200),
+                placeholder: (context, url) =>
+                    _InitialsAvatar(name: member.name, isMuted: isExpiredOrInactive),
+                errorWidget: (context, url, error) =>
+                    _InitialsAvatar(name: member.name, isMuted: isExpiredOrInactive),
+              )
+            : _InitialsAvatar(name: member.name, isMuted: isExpiredOrInactive),
+      ),
+    );
+  }
+
+  String _daysRemainingText() {
+    final until = member.daysUntilExpiry;
+    if (until == null) return 'No expiry';
+    if (until < 0) return 'Expired ${member.daysExpired}d ago';
+    if (until == 0) return 'Expires today';
+    return '$until ${until == 1 ? "day" : "days"} left';
+  }
+
+  Color _daysColor(MemberStatus status) {
+    switch (status) {
+      case MemberStatus.active:
+        return AppTheme.primary;
+      case MemberStatus.expiringSoon:
+        return const Color(0xFFFFB74D);
+      case MemberStatus.expired:
+        return AppTheme.error;
+      case MemberStatus.inactive:
+        return AppTheme.mutedText;
+    }
+  }
+}
+
+class _InitialsAvatar extends StatelessWidget {
+  final String name;
+  final bool isMuted;
+
+  const _InitialsAvatar({
+    required this.name,
+    required this.isMuted,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final initials = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((e) => e.isNotEmpty)
+        .map((e) => e[0])
+        .take(2)
+        .join()
+        .toUpperCase();
+
+    return Container(
+      color: isMuted ? const Color(0xFF3A1F1F) : const Color(0xFF1F3A22),
+      child: Center(
+        child: Text(
+          initials.isNotEmpty ? initials : '?',
+          style: GoogleFonts.anton(
+            color: isMuted ? AppTheme.error : AppTheme.primary,
+            fontWeight: FontWeight.w600,
+            fontSize: 16.sp,
+            letterSpacing: 1,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WhatsAppButton extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _WhatsAppButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppTheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(8.w),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8.w),
+        child: Container(
+          width: 34.w,
+          height: 34.w,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8.w),
+            border: Border.all(
+              color: AppTheme.primary.withValues(alpha: 0.25),
+              width: 1,
+            ),
+          ),
+          child: Icon(
+            Icons.chat_bubble_outline_rounded,
+            size: 16.w,
+            color: AppTheme.primary,
+          ),
+        ),
+      ),
+    );
+  }
+}

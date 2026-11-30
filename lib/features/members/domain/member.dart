@@ -1,7 +1,18 @@
 import 'package:flutter/foundation.dart';
+import '../../../core/config/gym_plans.dart';
+import '../../../core/utils/date_utils.dart';
 
+/// Lifecycle status of a gym member based on their membership expiry date.
+enum MemberStatus {
+  active,
+  expiringSoon,
+  expired,
+  inactive,
+}
+
+/// Unified, immutable domain entity representing a gym member.
 @immutable
-class MemberModel {
+class Member {
   final String id;
   final String srNo;
   final String name;
@@ -14,7 +25,7 @@ class MemberModel {
   final String? imageUrl;
   final Map<String, dynamic> rawData;
 
-  const MemberModel({
+  const Member({
     required this.id,
     required this.srNo,
     required this.name,
@@ -28,32 +39,64 @@ class MemberModel {
     this.rawData = const {},
   });
 
-  factory MemberModel.fromSupabase(Map<String, dynamic> json) {
-    DateTime? parseDateTime(dynamic value) {
-      if (value == null) return null;
-      if (value is DateTime) return value;
-      return DateTime.tryParse(value.toString());
-    }
+  /// Days remaining until [membershipExpiryDate] (negative when expired, null if unset).
+  int? get daysUntilExpiry {
+    final expiry = membershipExpiryDate;
+    if (expiry == null) return null;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final expiryDay = DateTime(expiry.year, expiry.month, expiry.day);
+    return expiryDay.difference(today).inDays;
+  }
 
+  /// Number of days since [membershipExpiryDate] passed (0 if active or unset).
+  int get daysExpired {
+    final until = daysUntilExpiry;
+    if (until == null || until >= 0) return 0;
+    return -until;
+  }
+
+  /// Current membership status derived from [daysUntilExpiry].
+  MemberStatus get status {
+    final until = daysUntilExpiry;
+    if (until == null) return MemberStatus.expired;
+    if (until <= -90) return MemberStatus.inactive;
+    if (until < 0) return MemberStatus.expired;
+    if (until <= 7) return MemberStatus.expiringSoon;
+    return MemberStatus.active;
+  }
+
+  /// Human-readable name of the active membership plan.
+  String? get activePlanName =>
+      GymPlans.resolvePlanLabel(rawData, membershipFees);
+
+  factory Member.fromSupabase(Map<String, dynamic> json) {
     final feeRaw = json['membership_fees'];
-    final fee = feeRaw != null ? (double.tryParse(feeRaw.toString()) ?? 0.0) : 0.0;
+    final fee =
+        feeRaw != null ? (double.tryParse(feeRaw.toString()) ?? 0.0) : 0.0;
 
-    final rawDataMap = json['raw_data'] is Map<String, dynamic>
+    final rawDataMap = json['raw_data'] is Map
         ? Map<String, dynamic>.from(json['raw_data'] as Map)
         : <String, dynamic>{};
 
-    return MemberModel(
+    final rawImage = json['image_url']?.toString() ?? rawDataMap['Image']?.toString();
+
+    return Member(
       id: json['id']?.toString() ?? '',
       srNo: json['sr_no']?.toString() ?? '',
-      name: json['name']?.toString() ?? 'Unknown',
-      contactNumber: json['phone_no']?.toString() ?? '',
+      name: json['name']?.toString().trim() ?? 'Unknown',
+      contactNumber: json['phone_no']?.toString().trim() ?? '',
       membershipFees: fee,
-      admissionDate: parseDateTime(json['admission_date'] ?? json['joining_date'] ?? json['start_date']),
-      joiningDate: parseDateTime(json['start_date']),
-      membershipExpiryDate: parseDateTime(json['end_date'] ?? json['due_date']),
-      paymentDate: parseDateTime(json['payment_date']),
-      imageUrl: json['image_url']?.toString(),
-      rawData: rawDataMap,
+      admissionDate: GymDateUtils.parseDate(
+        json['admission_date'] ?? json['joining_date'] ?? json['start_date'],
+      ),
+      joiningDate: GymDateUtils.parseDate(json['start_date']),
+      membershipExpiryDate: GymDateUtils.parseDate(
+        json['end_date'] ?? json['due_date'],
+      ),
+      paymentDate: GymDateUtils.parseDate(json['payment_date']),
+      imageUrl: _preprocessImageUrl(rawImage),
+      rawData: Map<String, dynamic>.unmodifiable(rawDataMap),
     );
   }
 
@@ -64,7 +107,8 @@ class MemberModel {
       'name': name,
       'phone_no': contactNumber,
       'membership_fees': membershipFees,
-      'start_date': joiningDate?.toIso8601String() ?? admissionDate?.toIso8601String(),
+      'start_date':
+          joiningDate?.toIso8601String() ?? admissionDate?.toIso8601String(),
       'due_date': membershipExpiryDate?.toIso8601String(),
       'payment_date': paymentDate?.toIso8601String(),
       'image_url': imageUrl,
@@ -72,7 +116,7 @@ class MemberModel {
     };
   }
 
-  MemberModel copyWith({
+  Member copyWith({
     String? id,
     String? srNo,
     String? name,
@@ -82,10 +126,12 @@ class MemberModel {
     DateTime? joiningDate,
     DateTime? membershipExpiryDate,
     DateTime? paymentDate,
+    bool clearPaymentDate = false,
     String? imageUrl,
+    bool clearImageUrl = false,
     Map<String, dynamic>? rawData,
   }) {
-    return MemberModel(
+    return Member(
       id: id ?? this.id,
       srNo: srNo ?? this.srNo,
       name: name ?? this.name,
@@ -94,17 +140,50 @@ class MemberModel {
       admissionDate: admissionDate ?? this.admissionDate,
       joiningDate: joiningDate ?? this.joiningDate,
       membershipExpiryDate: membershipExpiryDate ?? this.membershipExpiryDate,
-      paymentDate: paymentDate ?? this.paymentDate,
-      imageUrl: imageUrl ?? this.imageUrl,
-      rawData: rawData ?? this.rawData,
+      paymentDate: clearPaymentDate ? null : (paymentDate ?? this.paymentDate),
+      imageUrl: clearImageUrl ? null : (imageUrl ?? this.imageUrl),
+      rawData: rawData != null
+          ? Map<String, dynamic>.unmodifiable(rawData)
+          : this.rawData,
     );
+  }
+
+  static String? _preprocessImageUrl(String? rawValue) {
+    final raw = rawValue?.trim();
+    if (raw == null || raw.isEmpty) return null;
+
+    final fileId = _extractDriveFileId(raw);
+    if (fileId != null) {
+      return 'https://lh3.googleusercontent.com/d/$fileId';
+    }
+    return raw;
+  }
+
+  static String? _extractDriveFileId(String url) {
+    final patterns = [
+      RegExp(r'drive\.google\.com/uc\?.*id=([a-zA-Z0-9_-]+)'),
+      RegExp(r'drive\.google\.com/file/d/([a-zA-Z0-9_-]+)'),
+      RegExp(r'drive\.google\.com/thumbnail\?.*id=([a-zA-Z0-9_-]+)'),
+    ];
+    for (final p in patterns) {
+      final match = p.firstMatch(url);
+      if (match != null) return match.group(1);
+    }
+    return null;
   }
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is MemberModel && runtimeType == other.runtimeType && id == other.id;
+      other is Member && runtimeType == other.runtimeType && id == other.id;
 
   @override
   int get hashCode => id.hashCode;
+
+  @override
+  String toString() {
+    return 'Member(id: $id, srNo: $srNo, name: $name, '
+        'contact: $contactNumber, fees: ₹$membershipFees, '
+        'status: $status)';
+  }
 }
