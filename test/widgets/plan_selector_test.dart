@@ -1,7 +1,9 @@
 import 'package:classes/core/config/app_theme.dart';
 import 'package:classes/core/config/gym_plans.dart';
 import 'package:classes/features/members/presentation/widgets/plan_selector.dart';
+import 'package:classes/features/plans/presentation/providers/plan_providers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -11,21 +13,24 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
   });
 
-  Widget wrapWithApp(Widget child) {
-    return ScreenUtilInit(
-      designSize: const Size(390, 844),
-      minTextAdapt: true,
-      builder: (context, _) {
-        return MaterialApp(
-          theme: AppTheme.darkTheme,
-          home: Scaffold(
-            body: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: child,
+  Widget wrapWithApp(Widget child, {List<Override> overrides = const []}) {
+    return ProviderScope(
+      overrides: overrides,
+      child: ScreenUtilInit(
+        designSize: const Size(390, 844),
+        minTextAdapt: true,
+        builder: (context, _) {
+          return MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: Scaffold(
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: child,
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 
@@ -79,5 +84,54 @@ void main() {
       expect(pickedFee, 8600.0);
       expect(pickedMonths, 12);
     });
+
+    testWidgets('renders only active plans from activePlansProvider',
+        (tester) async {
+      const customPlans = [
+        GymPlan(
+          id: '1',
+          key: 'PT_Monthly',
+          label: 'PT Monthly',
+          category: 'PT',
+          fee: 2500,
+          months: 1,
+          isActive: true,
+        ),
+        GymPlan(
+          id: '2',
+          key: 'Old_Plan',
+          label: 'Old Plan',
+          category: 'Legacy',
+          fee: 999,
+          months: 2,
+          isActive: false,
+        ),
+      ];
+
+      await tester.pumpWidget(
+        wrapWithApp(
+          PlanSelector(
+            selectedPlanKey: 'PT_Monthly',
+            onPlanSelected: (_, _, _) {},
+          ),
+          overrides: [
+            plansProvider.overrideWith(() => _StubPlansNotifier(customPlans)),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('₹2500'), findsOneWidget);
+      expect(find.text('₹999'), findsNothing);
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    });
   });
+}
+
+class _StubPlansNotifier extends PlansNotifier {
+  final List<GymPlan> _plans;
+  _StubPlansNotifier(this._plans);
+
+  @override
+  Future<List<GymPlan>> build() async => _plans;
 }

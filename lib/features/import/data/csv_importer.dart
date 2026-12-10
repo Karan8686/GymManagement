@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../../core/config/env.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../utils/logger.dart';
 import '../../members/domain/member.dart';
@@ -9,8 +10,7 @@ import '../../members/domain/member_repository.dart';
 
 /// Utility for parsing CSV / Google Sheets data and bulk-upserting [Member]s.
 class CsvImporter {
-  static const String defaultSheetExportUrl =
-      'https://docs.google.com/spreadsheets/d/1P18rAZrimzYGF_JzJ6RKsnYCF3rsDDVapkEMLsPw06A/export?format=csv';
+  static const String defaultSheetExportUrl = Env.defaultSheetExportUrl;
 
   /// Parses CSV string into a 2D list of row strings, handling quoted cells.
   static List<List<String>> parseCsv(String csvText) {
@@ -61,7 +61,9 @@ class CsvImporter {
   static List<Member> csvRowsToMembers(List<List<String>> csvRows) {
     if (csvRows.isEmpty) return [];
 
-    final headers = csvRows[0].map((h) => h.trim()).toList();
+    final headers = csvRows[0]
+        .map((h) => h.replaceFirst('\uFEFF', '').trim())
+        .toList();
     final List<Member> members = [];
 
     int getColumnIndex(List<String> possibleNames) {
@@ -76,6 +78,9 @@ class CsvImporter {
 
     final srNoIdx = getColumnIndex(['Sr_No', 'Sr No', 'SrNo', 'ID']);
     final nameIdx = getColumnIndex(['Name', 'Member Name', 'Full Name']);
+    if (nameIdx == -1) {
+      throw const FormatException('Missing required "Name" column in CSV.');
+    }
     final phoneIdx =
         getColumnIndex(['Phone_No', 'Phone No', 'Contact', 'Mobile']);
     final startDateIdx =
@@ -120,11 +125,16 @@ class CsvImporter {
         rawData[header] = val;
 
         // Try extracting fee amount from plan headers if fee is 0
+        final lowerHeader = header.toLowerCase();
+        final isDurationColumn =
+            lowerHeader == 'months' || lowerHeader == 'month';
         if (fee == 0.0 &&
             val.isNotEmpty &&
-            (header.contains('Weight') ||
-                header.contains('Month') ||
-                header.contains('Year'))) {
+            !isDurationColumn &&
+            (lowerHeader.contains('weight') ||
+                lowerHeader.contains('cardio') ||
+                lowerHeader.contains('month') ||
+                lowerHeader.contains('year'))) {
           final parsedFee = double.tryParse(val);
           if (parsedFee != null && parsedFee > 0) {
             fee = parsedFee;
@@ -162,13 +172,25 @@ class CsvImporter {
       final match = regExp.firstMatch(sheetUrl);
       if (match != null) {
         final sheetId = match.group(1);
+        final gidMatch = RegExp(r'[?#&]gid=([0-9]+)').firstMatch(sheetUrl);
+        final gidSuffix = gidMatch != null ? '&gid=${gidMatch.group(1)}' : '';
         csvUrl =
-            'https://docs.google.com/spreadsheets/d/$sheetId/export?format=csv';
+            'https://docs.google.com/spreadsheets/d/$sheetId/export?format=csv$gidSuffix';
       }
     }
 
+    final uri = Uri.tryParse(csvUrl);
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty) {
+      throw FormatException(
+        'Invalid Google Sheet URL: expected http/https URL with host ($sheetUrl)',
+      );
+    }
+
     Logger.i('CsvImporter', 'Downloading CSV from: $csvUrl');
-    final response = await http.get(Uri.parse(csvUrl));
+    final response =
+        await http.get(uri).timeout(const Duration(seconds: 30));
 
     if (response.statusCode != 200) {
       throw Exception(
@@ -180,6 +202,22 @@ class CsvImporter {
     return importFromCsvString(csvText, repository, onProgress: onProgress);
   }
 
+  /// Deduplicates [members] globally by trimmed `srNo`, keeping the latest
+  /// occurrence for any non-empty `srNo` while preserving rows without `srNo`.
+  static List<Member> deduplicateMembers(List<Member> members) {
+    final bySrNo = <String, Member>{};
+    final withoutSrNo = <Member>[];
+    for (final member in members) {
+      final key = member.srNo.trim();
+      if (key.isNotEmpty) {
+        bySrNo[key] = member;
+      } else {
+        withoutSrNo.add(member);
+      }
+    }
+    return [...bySrNo.values, ...withoutSrNo];
+  }
+
   /// Imports members from raw CSV text via [repository] in batches.
   static Future<int> importFromCsvString(
     String csvText,
@@ -187,7 +225,8 @@ class CsvImporter {
     void Function(int current, int total)? onProgress,
   }) async {
     final csvRows = parseCsv(csvText);
-    final members = csvRowsToMembers(csvRows);
+    final parsedMembers = csvRowsToMembers(csvRows);
+    final members = deduplicateMembers(parsedMembers);
 
     if (members.isEmpty) return 0;
 
@@ -201,11 +240,13 @@ class CsvImporter {
 
       final result = await repository.bulkUpsertMembers(batch);
       if (result.isFailure) {
+        final failure = result.failureOrNull;
         Logger.e(
           'CsvImporter',
           'Error importing batch',
-          result.failureOrNull,
+          failure,
         );
+        throw Exception(failure?.message ?? 'Failed to import batch');
       } else {
         importedCount += batch.length;
       }

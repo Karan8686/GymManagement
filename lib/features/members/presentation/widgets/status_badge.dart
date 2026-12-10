@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/config/app_motion.dart';
 import '../../../../core/config/app_theme.dart';
 import '../../domain/member.dart';
 
@@ -19,7 +20,9 @@ class StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = _styleFor(status);
 
-    return Container(
+    return AnimatedContainer(
+      duration: AppMotion.duration(context, AppMotion.fast),
+      curve: AppMotion.standardCurve,
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 6.w : 8.w,
         vertical: compact ? 2.h : 3.h,

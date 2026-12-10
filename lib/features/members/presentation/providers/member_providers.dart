@@ -13,8 +13,10 @@ final memberRepositoryProvider = Provider<MemberRepository>((ref) {
   return MemberSupabaseRepository(client);
 });
 
-/// Search query state for filtering members.
-final memberSearchQueryProvider = StateProvider<String>((ref) => '');
+/// Search query states scoped per tab so searches do not leak across tabs.
+final homeSearchQueryProvider = StateProvider<String>((ref) => '');
+final expiredSearchQueryProvider = StateProvider<String>((ref) => '');
+final inactiveSearchQueryProvider = StateProvider<String>((ref) => '');
 
 /// Optional expiry range filter for expired members.
 final expiredRangeFilterProvider = StateProvider<ExpiryRange?>((ref) => null);
@@ -42,22 +44,47 @@ class MemberListNotifier extends AsyncNotifier<List<Member>> {
   }
 
   Future<void> refresh() async {
-    state = const AsyncValue.loading();
+    if (!state.hasValue) {
+      state = const AsyncValue.loading();
+    }
     state = await AsyncValue.guard(_fetchAll);
   }
 
-  Future<Result<Member>> addMember(Member member) async {
-    final result = await _repository.addMember(member);
-    if (result.isSuccess) {
-      await refresh();
+  Future<Result<Member>> addMember(Member member, {String? planName}) async {
+    final result = await _repository.addMember(member, planName: planName);
+    final created = result.dataOrNull;
+    if (created != null) {
+      final current = state.valueOrNull;
+      if (current != null) {
+        state = AsyncValue.data([created, ...current]);
+      } else {
+        await refresh();
+      }
     }
     return result;
   }
 
-  Future<Result<Member>> updateMember(Member member) async {
-    final result = await _repository.updateMember(member);
-    if (result.isSuccess) {
-      await refresh();
+  Future<Result<Member>> updateMember(
+    Member member, {
+    bool recordHistory = false,
+    String? planName,
+  }) async {
+    final result = await _repository.updateMember(
+      member,
+      recordHistory: recordHistory,
+      planName: planName,
+    );
+    final updated = result.dataOrNull;
+    if (updated != null) {
+      final current = state.valueOrNull;
+      if (current != null) {
+        state = AsyncValue.data([
+          for (final m in current)
+            if (m.id == updated.id) updated else m,
+        ]);
+      } else {
+        await refresh();
+      }
     }
     return result;
   }
@@ -65,7 +92,14 @@ class MemberListNotifier extends AsyncNotifier<List<Member>> {
   Future<Result<void>> deleteMember(String id) async {
     final result = await _repository.deleteMember(id);
     if (result.isSuccess) {
-      await refresh();
+      final current = state.valueOrNull;
+      if (current != null) {
+        state = AsyncValue.data(
+          current.where((m) => m.id != id).toList(growable: false),
+        );
+      } else {
+        await refresh();
+      }
     }
     return result;
   }
@@ -79,20 +113,22 @@ class MemberListNotifier extends AsyncNotifier<List<Member>> {
   }
 }
 
-/// Home list: all members matching [memberSearchQueryProvider], sorted by
+bool _matchesQuery(Member member, String query) {
+  return member.name.toLowerCase().contains(query) ||
+      member.contactNumber.toLowerCase().contains(query) ||
+      member.srNo.toLowerCase().contains(query);
+}
+
+/// Home list: all members matching [homeSearchQueryProvider], sorted by
 /// [Member.daysUntilExpiry] descending (active/longest remaining first).
 final filteredHomeMembersProvider = Provider<AsyncValue<List<Member>>>((ref) {
   final membersAsync = ref.watch(memberListProvider);
-  final query = ref.watch(memberSearchQueryProvider).trim().toLowerCase();
+  final query = ref.watch(homeSearchQueryProvider).trim().toLowerCase();
 
   return membersAsync.whenData((members) {
     final filtered = query.isEmpty
         ? List<Member>.from(members)
-        : members.where((m) {
-            return m.name.toLowerCase().contains(query) ||
-                m.contactNumber.toLowerCase().contains(query) ||
-                m.srNo.toLowerCase().contains(query);
-          }).toList();
+        : members.where((m) => _matchesQuery(m, query)).toList();
 
     filtered.sort((a, b) {
       final aDays = a.daysUntilExpiry ?? -999999;
@@ -104,30 +140,26 @@ final filteredHomeMembersProvider = Provider<AsyncValue<List<Member>>>((ref) {
   });
 });
 
-/// Expired members (1–90 days past expiry), filtered by search query and
-/// [expiredRangeFilterProvider], sorted by [Member.daysExpired] descending.
+/// Expired members (`MemberStatus.expired`), filtered by
+/// [expiredSearchQueryProvider] and [expiredRangeFilterProvider], sorted by
+/// [Member.daysExpired] descending.
 final expiredMembersProvider = Provider<AsyncValue<List<Member>>>((ref) {
   final membersAsync = ref.watch(memberListProvider);
-  final query = ref.watch(memberSearchQueryProvider).trim().toLowerCase();
+  final query = ref.watch(expiredSearchQueryProvider).trim().toLowerCase();
   final range = ref.watch(expiredRangeFilterProvider);
 
   return membersAsync.whenData((members) {
-    var list = members.where((m) {
-      if (m.membershipExpiryDate == null) return false;
-      final days = m.daysExpired;
-      return days > 0 && days <= 90;
-    }).toList();
+    var list = members.where((m) => m.status == MemberStatus.expired).toList();
 
     if (query.isNotEmpty) {
-      list = list
-          .where((m) =>
-              m.name.toLowerCase().contains(query) ||
-              m.contactNumber.toLowerCase().contains(query))
-          .toList();
+      list = list.where((m) => _matchesQuery(m, query)).toList();
     }
 
     if (range != null && range.label != 'All') {
-      list = list.where((m) => range.includes(m.daysExpired)).toList();
+      list = list
+          .where((m) =>
+              m.membershipExpiryDate != null && range.includes(m.daysExpired))
+          .toList();
     }
 
     list.sort((a, b) => b.daysExpired.compareTo(a.daysExpired));
@@ -135,24 +167,18 @@ final expiredMembersProvider = Provider<AsyncValue<List<Member>>>((ref) {
   });
 });
 
-/// Inactive members (90+ days past expiry), filtered by search query and
-/// sorted by [Member.daysExpired] descending.
+/// Inactive members (`MemberStatus.inactive`), filtered by
+/// [inactiveSearchQueryProvider] and sorted by [Member.daysExpired] descending.
 final inactiveMembersProvider = Provider<AsyncValue<List<Member>>>((ref) {
   final membersAsync = ref.watch(memberListProvider);
-  final query = ref.watch(memberSearchQueryProvider).trim().toLowerCase();
+  final query = ref.watch(inactiveSearchQueryProvider).trim().toLowerCase();
 
   return membersAsync.whenData((members) {
-    var list = members.where((m) {
-      if (m.membershipExpiryDate == null) return false;
-      return m.daysExpired >= 90;
-    }).toList();
+    var list =
+        members.where((m) => m.status == MemberStatus.inactive).toList();
 
     if (query.isNotEmpty) {
-      list = list
-          .where((m) =>
-              m.name.toLowerCase().contains(query) ||
-              m.contactNumber.toLowerCase().contains(query))
-          .toList();
+      list = list.where((m) => _matchesQuery(m, query)).toList();
     }
 
     list.sort((a, b) => b.daysExpired.compareTo(a.daysExpired));
@@ -168,6 +194,18 @@ final memberByIdProvider = Provider.family<Member?, String>((ref, id) {
     if (m.id == id) return m;
   }
   return null;
+});
+
+/// Fetches full [Member] details (including `raw_data`) by [id], falling back
+/// to the cached [memberByIdProvider] entry if the network request fails.
+final memberDetailProvider =
+    FutureProvider.family<Member?, String>((ref, id) async {
+  final repository = ref.watch(memberRepositoryProvider);
+  final result = await repository.fetchMemberById(id);
+  return result.when(
+    success: (member) => member,
+    failure: (_) => ref.read(memberByIdProvider(id)),
+  );
 });
 
 /// Fetches membership history for a given member [memberId].

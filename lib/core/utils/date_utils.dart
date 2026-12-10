@@ -7,16 +7,26 @@ abstract final class GymDateUtils {
 
   /// Parses dates from ISO-8601 strings, `d-M-yyyy` / `d/M/yyyy`, `yyyy-MM-dd`,
   /// `M-d-yyyy`, or Excel serial numbers.
-  static DateTime? parseDate(dynamic dateValue) {
+  ///
+  /// When [preferDayFirst] is `true` (default), ambiguous `a-b-yyyy` values
+  /// are parsed as `d-M-yyyy` before falling back to `M-d-yyyy`.
+  static DateTime? parseDate(
+    dynamic dateValue, {
+    bool preferDayFirst = true,
+  }) {
     if (dateValue == null) return null;
-    if (dateValue is DateTime) return dateValue;
+    if (dateValue is DateTime) {
+      return dateValue.isUtc ? dateValue.toLocal() : dateValue;
+    }
 
     final dateStr = dateValue.toString().trim();
     if (dateStr.isEmpty) return null;
 
     // 1. ISO-8601
     final isoParsed = DateTime.tryParse(dateStr);
-    if (isoParsed != null) return isoParsed;
+    if (isoParsed != null) {
+      return isoParsed.isUtc ? isoParsed.toLocal() : isoParsed;
+    }
 
     // 2. Delimited formats (d-M-yyyy, M-d-yyyy, yyyy-M-d, with '-' or '/')
     final normalized = dateStr.replaceAll('/', '-');
@@ -26,24 +36,40 @@ abstract final class GymDateUtils {
       final part2 = int.tryParse(parts[1]) ?? 0;
       final part3 = int.tryParse(parts[2]) ?? 0;
 
-      // d-M-yyyy
-      if (part1 >= 1 &&
-          part1 <= 31 &&
-          part2 >= 1 &&
-          part2 <= 12 &&
-          part3 >= 1900 &&
-          part3 <= 2100) {
-        return DateTime(part3, part2, part1);
+      DateTime? tryDmy() {
+        if (part1 >= 1 &&
+            part1 <= 31 &&
+            part2 >= 1 &&
+            part2 <= 12 &&
+            part3 >= 1900 &&
+            part3 <= 2100) {
+          return _validDate(part3, part2, part1);
+        }
+        return null;
       }
 
-      // M-d-yyyy
-      if (part1 >= 1 &&
-          part1 <= 12 &&
-          part2 >= 1 &&
-          part2 <= 31 &&
-          part3 >= 1900 &&
-          part3 <= 2100) {
-        return DateTime(part3, part1, part2);
+      DateTime? tryMdy() {
+        if (part1 >= 1 &&
+            part1 <= 12 &&
+            part2 >= 1 &&
+            part2 <= 31 &&
+            part3 >= 1900 &&
+            part3 <= 2100) {
+          return _validDate(part3, part1, part2);
+        }
+        return null;
+      }
+
+      if (preferDayFirst) {
+        final dmy = tryDmy();
+        if (dmy != null) return dmy;
+        final mdy = tryMdy();
+        if (mdy != null) return mdy;
+      } else {
+        final mdy = tryMdy();
+        if (mdy != null) return mdy;
+        final dmy = tryDmy();
+        if (dmy != null) return dmy;
       }
 
       // yyyy-M-d
@@ -53,7 +79,7 @@ abstract final class GymDateUtils {
           part2 <= 12 &&
           part3 >= 1 &&
           part3 <= 31) {
-        return DateTime(part1, part2, part3);
+        return _validDate(part1, part2, part3);
       }
     }
 
@@ -63,6 +89,14 @@ abstract final class GymDateUtils {
       return DateTime(1899, 12, 30).add(Duration(days: serial));
     }
 
+    return null;
+  }
+
+  static DateTime? _validDate(int year, int month, int day) {
+    final dt = DateTime(year, month, day);
+    if (dt.year == year && dt.month == month && dt.day == day) {
+      return dt;
+    }
     return null;
   }
 

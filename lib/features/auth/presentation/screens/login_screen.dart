@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/config/app_motion.dart';
 import '../../../../core/config/app_theme.dart';
+import '../../../../core/utils/error_message_utils.dart';
 import '../../../../services/network_service.dart';
 import '../auth_providers.dart';
 import 'no_network_screen.dart';
@@ -16,7 +19,6 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final NetworkService _networkService = NetworkService();
   StreamSubscription<bool>? _networkSubscription;
   bool _isNetworkConnected = true;
 
@@ -24,7 +26,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   void initState() {
     super.initState();
     _checkNetworkStatus();
-    _networkSubscription = _networkService.connectionStatus.listen((connected) {
+    _networkSubscription =
+        ref.read(networkServiceProvider).connectionStatus.listen((connected) {
       if (mounted) {
         setState(() => _isNetworkConnected = connected);
       }
@@ -38,7 +41,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _checkNetworkStatus() async {
-    final isConnected = await _networkService.checkConnection();
+    final isConnected =
+        await ref.read(networkServiceProvider).checkConnection();
     if (mounted) {
       setState(() => _isNetworkConnected = isConnected);
     }
@@ -50,203 +54,234 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_isNetworkConnected) {
-      return NoNetworkScreen(onRetry: _checkNetworkStatus);
-    }
-
     final authState = ref.watch(authControllerProvider);
     final isLoading = authState.isLoading;
-    final errorMessage = authState.hasError ? authState.error.toString() : null;
+    final errorMessage = authState.hasError
+        ? friendlyErrorMessage(authState.error!, tag: 'LoginScreen')
+        : null;
 
-    return Scaffold(
-      backgroundColor: AppTheme.background,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.all(24.w),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox(height: 24.h),
+    final Widget screen = !_isNetworkConnected
+        ? NoNetworkScreen(
+            key: const ValueKey<String>('no_network'),
+            onRetry: _checkNetworkStatus,
+          )
+        : Scaffold(
+            key: const ValueKey<String>('login_scaffold'),
+            backgroundColor: AppTheme.background,
+            body: SafeArea(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.all(24.w),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(height: 24.h),
 
-                // App Logo
-                Container(
-                  width: 96.w,
-                  height: 96.w,
-                  decoration: BoxDecoration(
-                    color: AppTheme.primary,
-                    borderRadius: BorderRadius.circular(20.w),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppTheme.primary.withValues(alpha: 0.25),
-                        blurRadius: 24,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: Icon(
-                      Icons.fitness_center_rounded,
-                      size: 48.w,
-                      color: AppTheme.onPrimary,
-                    ),
-                  ),
-                ),
-                SizedBox(height: 28.h),
-
-                // App Title
-                Text(
-                  'LIONS GYMS',
-                  style: GoogleFonts.anton(
-                    fontSize: 34.sp,
-                    color: AppTheme.primary,
-                    letterSpacing: 2,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                SizedBox(height: 8.h),
-
-                // App Description
-                Text(
-                  'Manage gym memberships and fees\nwith cloud sync',
-                  style: TextStyle(
-                    fontSize: 14.sp,
-                    color: AppTheme.mutedText,
-                    height: 1.5,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                SizedBox(height: 36.h),
-
-                // Error Message
-                if (errorMessage != null) ...[
-                  Container(
-                    padding: EdgeInsets.all(14.w),
-                    decoration: BoxDecoration(
-                      color: AppTheme.error.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8.w),
-                      border: Border.all(
-                        color: AppTheme.error.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.error_outline,
-                          color: AppTheme.error,
-                          size: 20.w,
-                        ),
-                        SizedBox(width: 12.w),
-                        Expanded(
-                          child: Text(
-                            errorMessage,
-                            style: TextStyle(
-                              color: AppTheme.error,
-                              fontSize: 13.sp,
+                      // App Logo
+                      StaggeredEntrance(
+                        index: 0,
+                        child: Container(
+                          width: 96.w,
+                          height: 96.w,
+                          decoration: BoxDecoration(
+                            color: AppTheme.primary,
+                            borderRadius: BorderRadius.circular(20.w),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppTheme.primary.withValues(alpha: 0.25),
+                                blurRadius: 24,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: Center(
+                            child: Icon(
+                              Icons.fitness_center_rounded,
+                              size: 48.w,
+                              color: AppTheme.onPrimary,
                             ),
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: 20.h),
-                ],
+                      ),
+                      SizedBox(height: 28.h),
 
-                // Google Sign-In Button
-                SizedBox(
-                  width: double.infinity,
-                  height: 52.h,
-                  child: FilledButton.icon(
-                    onPressed: isLoading ? null : _signInWithGoogle,
-                    icon: isLoading
-                        ? SizedBox(
-                            width: 18.w,
-                            height: 18.w,
-                            child: const CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                AppTheme.onPrimary,
+                      // App Title & Description
+                      StaggeredEntrance(
+                        index: 1,
+                        child: Column(
+                          children: [
+                            Text(
+                              'LIONS GYMS',
+                              style: GoogleFonts.anton(
+                                fontSize: 34.sp,
+                                color: AppTheme.primary,
+                                letterSpacing: 2,
                               ),
+                              textAlign: TextAlign.center,
                             ),
-                          )
-                        : Icon(Icons.login_rounded, size: 20.w),
-                    label: Text(
-                      isLoading ? 'SIGNING IN...' : 'CONTINUE WITH GOOGLE',
-                      style: GoogleFonts.anton(
-                        fontSize: 15.sp,
-                        letterSpacing: 1,
-                      ),
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.primary,
-                      foregroundColor: AppTheme.onPrimary,
-                      disabledBackgroundColor:
-                          AppTheme.primary.withValues(alpha: 0.6),
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8.w),
-                      ),
-                    ),
-                  ),
-                ),
-                SizedBox(height: 36.h),
-
-                // Features Card
-                Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.all(20.w),
-                  decoration: BoxDecoration(
-                    color: AppTheme.surfaceContainer,
-                    borderRadius: BorderRadius.circular(12.w),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.08),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'FEATURES',
-                        style: GoogleFonts.jetBrainsMono(
-                          fontSize: 11.sp,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.mutedText,
-                          letterSpacing: 1,
+                            SizedBox(height: 8.h),
+                            Text(
+                              'Manage gym memberships and fees\nwith cloud sync',
+                              style: TextStyle(
+                                fontSize: 14.sp,
+                                color: AppTheme.mutedText,
+                                height: 1.5,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
                         ),
                       ),
-                      SizedBox(height: 18.h),
-                      _buildFeatureItem(
-                        Icons.upload_file_outlined,
-                        'Import CSV & Sheets',
-                        'Import member data from Google Sheets or CSV files',
+                      SizedBox(height: 36.h),
+
+                      // Error Message
+                      if (errorMessage != null) ...[
+                        Container(
+                          padding: EdgeInsets.all(14.w),
+                          decoration: BoxDecoration(
+                            color: AppTheme.error.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8.w),
+                            border: Border.all(
+                              color: AppTheme.error.withValues(alpha: 0.4),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.error_outline,
+                                color: AppTheme.error,
+                                size: 20.w,
+                              ),
+                              SizedBox(width: 12.w),
+                              Expanded(
+                                child: Text(
+                                  errorMessage,
+                                  style: TextStyle(
+                                    color: AppTheme.error,
+                                    fontSize: 13.sp,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(height: 20.h),
+                      ],
+
+                      // Google Sign-In Button
+                      StaggeredEntrance(
+                        index: 2,
+                        child: TactileScale(
+                          pressedScale: isLoading ? 1.0 : 0.97,
+                          haptic: !isLoading,
+                          child: SizedBox(
+                            width: double.infinity,
+                            height: 52.h,
+                            child: FilledButton.icon(
+                              onPressed: isLoading ? null : _signInWithGoogle,
+                              icon: isLoading
+                                  ? ExpressiveLoader(
+                                      size: 20.w,
+                                      color: AppTheme.onPrimary,
+                                    )
+                                  : Icon(Icons.login_rounded, size: 20.w),
+                              label: Text(
+                                isLoading
+                                    ? 'SIGNING IN...'
+                                    : 'CONTINUE WITH GOOGLE',
+                                style: GoogleFonts.anton(
+                                  fontSize: 15.sp,
+                                  letterSpacing: 1,
+                                ),
+                              ),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppTheme.primary,
+                                foregroundColor: AppTheme.onPrimary,
+                                disabledBackgroundColor:
+                                    AppTheme.primary.withValues(alpha: 0.6),
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8.w),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                      SizedBox(height: 14.h),
-                      _buildFeatureItem(
-                        Icons.search,
-                        'Search & Filter',
-                        'Find members by name, phone, or expiry range',
+                      SizedBox(height: 36.h),
+
+                      // Features Card
+                      StaggeredEntrance(
+                        index: 3,
+                        child: Container(
+                          width: double.infinity,
+                          padding: EdgeInsets.all(20.w),
+                          decoration: BoxDecoration(
+                            color: AppTheme.surfaceContainer,
+                            borderRadius: BorderRadius.circular(12.w),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.08),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'FEATURES',
+                                style: GoogleFonts.jetBrainsMono(
+                                  fontSize: 11.sp,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppTheme.mutedText,
+                                  letterSpacing: 1,
+                                ),
+                              ),
+                              SizedBox(height: 18.h),
+                              _buildFeatureItem(
+                                Icons.upload_file_outlined,
+                                'Import CSV & Sheets',
+                                'Import member data from Google Sheets or CSV files',
+                              ),
+                              SizedBox(height: 14.h),
+                              _buildFeatureItem(
+                                Icons.search,
+                                'Search & Filter',
+                                'Find members by name, phone, or expiry range',
+                              ),
+                              SizedBox(height: 14.h),
+                              _buildFeatureItem(
+                                Icons.edit_outlined,
+                                'Manage Members',
+                                'Add, edit, or renew memberships in seconds',
+                              ),
+                              SizedBox(height: 14.h),
+                              _buildFeatureItem(
+                                Icons.cloud_sync_outlined,
+                                'Cloud Sync',
+                                'Your data is automatically backed up to Supabase',
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                      SizedBox(height: 14.h),
-                      _buildFeatureItem(
-                        Icons.edit_outlined,
-                        'Manage Members',
-                        'Add, edit, or renew memberships in seconds',
-                      ),
-                      SizedBox(height: 14.h),
-                      _buildFeatureItem(
-                        Icons.cloud_sync_outlined,
-                        'Cloud Sync',
-                        'Your data is automatically backed up to Supabase',
-                      ),
+                      SizedBox(height: 24.h),
                     ],
                   ),
                 ),
-                SizedBox(height: 24.h),
-              ],
+              ),
             ),
-          ),
-        ),
-      ),
+          );
+
+    return PageTransitionSwitcher(
+      duration: AppMotion.duration(context, AppMotion.route),
+      transitionBuilder: (child, primaryAnimation, secondaryAnimation) {
+        return FadeThroughTransition(
+          animation: primaryAnimation,
+          secondaryAnimation: secondaryAnimation,
+          fillColor: AppTheme.background,
+          child: child,
+        );
+      },
+      child: screen,
     );
   }
 

@@ -23,6 +23,7 @@ class Member {
   final DateTime? membershipExpiryDate;
   final DateTime? paymentDate;
   final String? imageUrl;
+  final String? planId;
   final Map<String, dynamic> rawData;
 
   const Member({
@@ -36,6 +37,7 @@ class Member {
     this.membershipExpiryDate,
     this.paymentDate,
     this.imageUrl,
+    this.planId,
     this.rawData = const {},
   });
 
@@ -44,8 +46,10 @@ class Member {
     final expiry = membershipExpiryDate;
     if (expiry == null) return null;
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final expiryDay = DateTime(expiry.year, expiry.month, expiry.day);
+    final localExpiry = expiry.toLocal();
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final expiryDay =
+        DateTime.utc(localExpiry.year, localExpiry.month, localExpiry.day);
     return expiryDay.difference(today).inDays;
   }
 
@@ -68,7 +72,15 @@ class Member {
 
   /// Human-readable name of the active membership plan.
   String? get activePlanName =>
-      GymPlans.resolvePlanLabel(rawData, membershipFees);
+      GymPlans.resolvePlanLabel(rawData, membershipFees, planId: planId);
+
+  /// Human-readable name of the active membership plan resolved against [plans].
+  String? activePlanNameFor(List<GymPlan> plans) => GymPlans.resolvePlanLabel(
+        rawData,
+        membershipFees,
+        plans: plans,
+        planId: planId,
+      );
 
   factory Member.fromSupabase(Map<String, dynamic> json) {
     final feeRaw = json['membership_fees'];
@@ -79,7 +91,10 @@ class Member {
         ? Map<String, dynamic>.from(json['raw_data'] as Map)
         : <String, dynamic>{};
 
-    final rawImage = json['image_url']?.toString() ?? rawDataMap['Image']?.toString();
+    final imageUrlCol = json['image_url']?.toString().trim();
+    final rawImage = (imageUrlCol != null && imageUrlCol.isNotEmpty)
+        ? imageUrlCol
+        : rawDataMap['Image']?.toString();
 
     return Member(
       id: json['id']?.toString() ?? '',
@@ -90,12 +105,15 @@ class Member {
       admissionDate: GymDateUtils.parseDate(
         json['admission_date'] ?? json['joining_date'] ?? json['start_date'],
       ),
-      joiningDate: GymDateUtils.parseDate(json['start_date']),
+      joiningDate: GymDateUtils.parseDate(
+        json['start_date'] ?? json['joining_date'],
+      ),
       membershipExpiryDate: GymDateUtils.parseDate(
         json['end_date'] ?? json['due_date'],
       ),
       paymentDate: GymDateUtils.parseDate(json['payment_date']),
       imageUrl: _preprocessImageUrl(rawImage),
+      planId: json['plan_id']?.toString(),
       rawData: Map<String, dynamic>.unmodifiable(rawDataMap),
     );
   }
@@ -103,7 +121,7 @@ class Member {
   Map<String, dynamic> toSupabase() {
     return {
       if (id.isNotEmpty) 'id': id,
-      'sr_no': srNo,
+      'sr_no': srNo.trim().isEmpty ? null : srNo.trim(),
       'name': name,
       'phone_no': contactNumber,
       'membership_fees': membershipFees,
@@ -112,6 +130,7 @@ class Member {
       'due_date': membershipExpiryDate?.toIso8601String(),
       'payment_date': paymentDate?.toIso8601String(),
       'image_url': imageUrl,
+      if (planId != null && planId!.isNotEmpty) 'plan_id': planId,
       'raw_data': rawData,
     };
   }
@@ -129,6 +148,8 @@ class Member {
     bool clearPaymentDate = false,
     String? imageUrl,
     bool clearImageUrl = false,
+    String? planId,
+    bool clearPlanId = false,
     Map<String, dynamic>? rawData,
   }) {
     return Member(
@@ -142,6 +163,7 @@ class Member {
       membershipExpiryDate: membershipExpiryDate ?? this.membershipExpiryDate,
       paymentDate: clearPaymentDate ? null : (paymentDate ?? this.paymentDate),
       imageUrl: clearImageUrl ? null : (imageUrl ?? this.imageUrl),
+      planId: clearPlanId ? null : (planId ?? this.planId),
       rawData: rawData != null
           ? Map<String, dynamic>.unmodifiable(rawData)
           : this.rawData,
@@ -159,13 +181,14 @@ class Member {
     return raw;
   }
 
+  static final List<RegExp> _drivePatterns = [
+    RegExp(r'drive\.google\.com/uc\?.*id=([a-zA-Z0-9_-]+)'),
+    RegExp(r'drive\.google\.com/file/d/([a-zA-Z0-9_-]+)'),
+    RegExp(r'drive\.google\.com/thumbnail\?.*id=([a-zA-Z0-9_-]+)'),
+  ];
+
   static String? _extractDriveFileId(String url) {
-    final patterns = [
-      RegExp(r'drive\.google\.com/uc\?.*id=([a-zA-Z0-9_-]+)'),
-      RegExp(r'drive\.google\.com/file/d/([a-zA-Z0-9_-]+)'),
-      RegExp(r'drive\.google\.com/thumbnail\?.*id=([a-zA-Z0-9_-]+)'),
-    ];
-    for (final p in patterns) {
+    for (final p in _drivePatterns) {
       final match = p.firstMatch(url);
       if (match != null) return match.group(1);
     }
@@ -175,10 +198,13 @@ class Member {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is Member && runtimeType == other.runtimeType && id == other.id;
+      other is Member &&
+          runtimeType == other.runtimeType &&
+          id.isNotEmpty &&
+          id == other.id;
 
   @override
-  int get hashCode => id.hashCode;
+  int get hashCode => id.isEmpty ? identityHashCode(this) : id.hashCode;
 
   @override
   String toString() {

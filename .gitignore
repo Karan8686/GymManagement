@@ -18,6 +18,7 @@ migrate_working_dir/
 *.key
 *.p12
 *.pem
+dart_defines.json
 
 # IntelliJ / Android Studio related
 *.iml
@@ -51,6 +52,7 @@ app.*.map.json
 /android/app/release
 /android/.gradle/
 /android/local.properties
+*.hprof
 
 # iOS / macOS related
 **/ios/Runner/GeneratedPluginRegistrant.h
@@ -67,3 +69,6 @@ app.*.map.json
 /windows/flutter/ephemeral/
 /linux/flutter/ephemeral/
 /macos/Flutter/ephemeral/
+
+# Supabase CLI temp files
+supabase/.temp/

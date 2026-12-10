@@ -4,7 +4,10 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/config/app_config_service.dart';
+import '../../../../core/config/app_motion.dart';
 import '../../../../core/config/app_theme.dart';
+import '../../../../core/utils/error_message_utils.dart';
 import '../../../members/presentation/providers/member_providers.dart';
 import '../../data/csv_importer.dart';
 
@@ -16,10 +19,9 @@ class CsvImportScreen extends ConsumerStatefulWidget {
 }
 
 class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
-  final TextEditingController _urlController = TextEditingController(
-    text: CsvImporter.defaultSheetExportUrl,
-  );
+  final TextEditingController _urlController = TextEditingController();
   final TextEditingController _csvTextController = TextEditingController();
+  bool _prefilledDefaultUrl = false;
 
   bool _isImporting = false;
   int _currentProgress = 0;
@@ -35,7 +37,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
 
   Future<void> _startImportFromUrl(String url) async {
     if (url.trim().isEmpty) {
-      Fluttertoast.showToast(msg: 'Please enter a valid Google Sheet URL');
+      await Fluttertoast.showToast(msg: 'Please enter a valid Google Sheet URL');
       return;
     }
 
@@ -65,7 +67,8 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
       if (mounted) {
         ref.invalidate(memberListProvider);
 
-        Fluttertoast.showToast(msg: 'Successfully imported $count members!');
+        await Fluttertoast.showToast(msg: 'Successfully imported $count members!');
+        if (!mounted) return;
         setState(() {
           _isImporting = false;
           _statusMessage = 'Completed! Imported $count members into Supabase.';
@@ -73,11 +76,12 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
       }
     } catch (e) {
       if (mounted) {
+        final msg = friendlyErrorMessage(e, tag: 'CsvImport');
         setState(() {
           _isImporting = false;
-          _statusMessage = 'Error importing: $e';
+          _statusMessage = 'Error importing: $msg';
         });
-        Fluttertoast.showToast(msg: 'Import failed: $e');
+        await Fluttertoast.showToast(msg: 'Import failed: $msg');
       }
     }
   }
@@ -85,7 +89,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
   Future<void> _startImportFromText() async {
     final csvText = _csvTextController.text.trim();
     if (csvText.isEmpty) {
-      Fluttertoast.showToast(msg: 'Please paste CSV content');
+      await Fluttertoast.showToast(msg: 'Please paste CSV content');
       return;
     }
 
@@ -115,7 +119,8 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
       if (mounted) {
         ref.invalidate(memberListProvider);
 
-        Fluttertoast.showToast(msg: 'Successfully imported $count members!');
+        await Fluttertoast.showToast(msg: 'Successfully imported $count members!');
+        if (!mounted) return;
         setState(() {
           _isImporting = false;
           _statusMessage = 'Completed! Imported $count members into Supabase.';
@@ -123,17 +128,26 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
       }
     } catch (e) {
       if (mounted) {
+        final msg = friendlyErrorMessage(e, tag: 'CsvImport');
         setState(() {
           _isImporting = false;
-          _statusMessage = 'Error importing CSV: $e';
+          _statusMessage = 'Error importing CSV: $msg';
         });
-        Fluttertoast.showToast(msg: 'Import failed: $e');
+        await Fluttertoast.showToast(msg: 'Import failed: $msg');
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final defaultSheetUrl =
+        ref.watch(appConfigProvider).valueOrNull?.defaultSheetExportUrl ?? '';
+    if (!_prefilledDefaultUrl &&
+        _urlController.text.isEmpty &&
+        defaultSheetUrl.isNotEmpty) {
+      _prefilledDefaultUrl = true;
+      _urlController.text = defaultSheetUrl;
+    }
     final double progress =
         (_totalCount > 0) ? (_currentProgress / _totalCount) : 0.0;
 
@@ -229,31 +243,33 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                     ),
                   ),
                   SizedBox(height: 12.h),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: _isImporting
-                          ? null
-                          : () => _startImportFromUrl(_urlController.text),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primary,
-                        foregroundColor: AppTheme.onPrimary,
-                        disabledBackgroundColor:
-                            AppTheme.primary.withValues(alpha: 0.3),
-                        disabledForegroundColor: AppTheme.onPrimary,
-                        padding: EdgeInsets.symmetric(vertical: 12.h),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8.w),
+                  TactileScale(
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: _isImporting
+                            ? null
+                            : () => _startImportFromUrl(_urlController.text),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primary,
+                          foregroundColor: AppTheme.onPrimary,
+                          disabledBackgroundColor:
+                              AppTheme.primary.withValues(alpha: 0.3),
+                          disabledForegroundColor: AppTheme.onPrimary,
+                          padding: EdgeInsets.symmetric(vertical: 12.h),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8.w),
+                          ),
                         ),
-                      ),
-                      icon: const Icon(Icons.download),
-                      label: Text(
-                        _isImporting
-                            ? 'Importing Data...'
-                            : 'Import Google Sheet Data Now',
-                        style: GoogleFonts.inter(
-                          fontSize: 14.sp,
-                          fontWeight: FontWeight.w700,
+                        icon: const Icon(Icons.download),
+                        label: Text(
+                          _isImporting
+                              ? 'Importing Data...'
+                              : 'Import Google Sheet Data Now',
+                          style: GoogleFonts.inter(
+                            fontSize: 14.sp,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),
@@ -291,9 +307,9 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                     ),
                     decoration: InputDecoration(
                       labelText: 'Google Sheet Link',
-                      labelStyle: TextStyle(color: AppTheme.mutedText),
+                      labelStyle: const TextStyle(color: AppTheme.mutedText),
                       hintText: 'https://docs.google.com/spreadsheets/d/...',
-                      hintStyle: TextStyle(color: AppTheme.mutedText),
+                      hintStyle: const TextStyle(color: AppTheme.mutedText),
                       filled: true,
                       fillColor: AppTheme.surfaceContainerLow,
                       border: OutlineInputBorder(
@@ -313,18 +329,20 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                     ),
                   ),
                   SizedBox(height: 10.h),
-                  OutlinedButton(
-                    onPressed: _isImporting
-                        ? null
-                        : () => _startImportFromUrl(_urlController.text),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppTheme.primary,
-                      side: const BorderSide(color: AppTheme.primary),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8.w),
+                  TactileScale(
+                    child: OutlinedButton(
+                      onPressed: _isImporting
+                          ? null
+                          : () => _startImportFromUrl(_urlController.text),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.primary,
+                        side: const BorderSide(color: AppTheme.primary),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8.w),
+                        ),
                       ),
+                      child: const Text('Import From Link'),
                     ),
-                    child: const Text('Import From Link'),
                   ),
                 ],
               ),
@@ -361,7 +379,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                     decoration: InputDecoration(
                       hintText:
                           'Paste CSV rows here (Sr_No,Name,Phone_No,Start_Date...)',
-                      hintStyle: TextStyle(color: AppTheme.mutedText),
+                      hintStyle: const TextStyle(color: AppTheme.mutedText),
                       filled: true,
                       fillColor: AppTheme.surfaceContainerLow,
                       border: OutlineInputBorder(
@@ -379,16 +397,18 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                     ),
                   ),
                   SizedBox(height: 10.h),
-                  OutlinedButton(
-                    onPressed: _isImporting ? null : _startImportFromText,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppTheme.primary,
-                      side: const BorderSide(color: AppTheme.primary),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8.w),
+                  TactileScale(
+                    child: OutlinedButton(
+                      onPressed: _isImporting ? null : _startImportFromText,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.primary,
+                        side: const BorderSide(color: AppTheme.primary),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8.w),
+                        ),
                       ),
+                      child: const Text('Import CSV Text'),
                     ),
-                    child: const Text('Import CSV Text'),
                   ),
                 ],
               ),
@@ -396,43 +416,56 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
             SizedBox(height: 20.h),
 
             // Import Progress Indicator
-            if (_isImporting || _statusMessage.isNotEmpty)
-              Container(
-                padding: EdgeInsets.all(16.w),
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceContainer,
-                  borderRadius: BorderRadius.circular(12.w),
-                  border: Border.all(color: AppTheme.outlineVariant),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Import Status',
-                      style: GoogleFonts.inter(
-                        fontSize: 14.sp,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.primary,
-                      ),
-                    ),
-                    SizedBox(height: 8.h),
-                    if (_isImporting)
-                      LinearProgressIndicator(
-                        value: progress > 0 ? progress : null,
-                        color: AppTheme.primary,
-                        backgroundColor: AppTheme.surfaceContainerHighest,
-                      ),
-                    SizedBox(height: 8.h),
-                    Text(
-                      _statusMessage,
-                      style: GoogleFonts.jetBrainsMono(
-                        fontSize: 12.sp,
-                        color: AppTheme.onSurface,
-                      ),
-                    ),
-                  ],
-                ),
+            AnimatedSize(
+              duration: AppMotion.duration(context, AppMotion.medium),
+              curve: AppMotion.standardCurve,
+              alignment: Alignment.topCenter,
+              child: AnimatedSwitcher(
+                duration: AppMotion.duration(context, AppMotion.medium),
+                switchInCurve: AppMotion.standardCurve,
+                switchOutCurve: AppMotion.standardCurve,
+                child: (_isImporting || _statusMessage.isNotEmpty)
+                    ? Container(
+                        key: ValueKey(_isImporting || _statusMessage.isNotEmpty),
+                        padding: EdgeInsets.all(16.w),
+                        decoration: BoxDecoration(
+                          color: AppTheme.surfaceContainer,
+                          borderRadius: BorderRadius.circular(12.w),
+                          border: Border.all(color: AppTheme.outlineVariant),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Import Status',
+                              style: GoogleFonts.inter(
+                                fontSize: 14.sp,
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.primary,
+                              ),
+                            ),
+                            SizedBox(height: 8.h),
+                            if (_isImporting)
+                              LinearProgressIndicator(
+                                value: progress > 0 ? progress : null,
+                                color: AppTheme.primary,
+                                backgroundColor:
+                                    AppTheme.surfaceContainerHighest,
+                              ),
+                            SizedBox(height: 8.h),
+                            Text(
+                              _statusMessage,
+                              style: GoogleFonts.jetBrainsMono(
+                                fontSize: 12.sp,
+                                color: AppTheme.onSurface,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : const SizedBox.shrink(),
               ),
+            ),
           ],
         ),
       ),

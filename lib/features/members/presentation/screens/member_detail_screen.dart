@@ -1,15 +1,20 @@
+import 'package:animations/animations.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/config/app_motion.dart';
 import '../../../../core/config/app_theme.dart';
 import '../../../../core/config/gym_plans.dart';
+import '../../../../core/storage/cloudinary_storage_service.dart';
 import '../../../../core/utils/date_utils.dart';
-import '../../../../core/utils/sharing_utils.dart';
+import '../../../../core/utils/error_message_utils.dart';
+import '../../../whatsapp/presentation/whatsapp_sharing_service.dart';
 import '../../domain/member.dart';
 import '../../domain/membership_history.dart';
+import '../../../plans/presentation/providers/plan_providers.dart';
 import '../providers/member_providers.dart';
 import '../widgets/status_badge.dart';
 import 'add_edit_member_screen.dart';
@@ -31,7 +36,10 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final member = ref.watch(memberByIdProvider(widget.memberId));
+    final cachedMember = ref.watch(memberByIdProvider(widget.memberId));
+    final detailedMember =
+        ref.watch(memberDetailProvider(widget.memberId)).valueOrNull;
+    final member = detailedMember ?? cachedMember;
 
     return DefaultTabController(
       length: 2,
@@ -54,15 +62,17 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                     case 'edit':
                       await Navigator.push(
                         context,
-                        MaterialPageRoute(
+                        SharedAxisPageRoute(
+                          transitionType: SharedAxisTransitionType.horizontal,
                           builder: (_) =>
                               AddEditMemberScreen(memberId: widget.memberId),
                         ),
                       );
+                      if (!mounted) return;
                       _refreshHistory();
                       break;
                     case 'delete':
-                      _showDeleteDialog(context, member);
+                      await _showDeleteDialog(context, member);
                       break;
                   }
                 },
@@ -128,11 +138,6 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
   Widget _buildBody(BuildContext context, Member member) {
     final remainingDays = member.daysUntilExpiry;
     final isExpired = remainingDays != null && remainingDays < 0;
-    final isUnpaid = member.membershipExpiryDate != null &&
-        remainingDays != null &&
-        remainingDays >= 0 &&
-        member.membershipFees > 0 &&
-        member.paymentDate == null;
 
     return NestedScrollView(
       headerSliverBuilder: (context, innerBoxIsScrolled) {
@@ -142,7 +147,6 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
               context,
               member,
               isExpired,
-              isUnpaid,
               remainingDays,
             ),
           ),
@@ -187,24 +191,21 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
     BuildContext context,
     Member member,
     bool isExpired,
-    bool isUnpaid,
     int? remainingDays,
   ) {
-    final statusColor = (isUnpaid || isExpired)
-        ? AppTheme.error
-        : AppTheme.primary;
+    final statusColor = isExpired ? AppTheme.error : AppTheme.primary;
 
-    final statusBgColor = (isUnpaid || isExpired)
-        ? const Color(0xFF3A1F1F)
-        : const Color(0xFF1F3A22);
+    final statusBgColor =
+        isExpired ? const Color(0xFF3A1F1F) : const Color(0xFF1F3A22);
 
-    final statusText = isUnpaid
-        ? 'PAYMENT PENDING'
-        : isExpired
-            ? 'EXPIRED ${remainingDays?.abs() ?? 0} DAYS AGO'
-            : '${remainingDays ?? 0} DAYS REMAINING';
+    final detailText = isExpired
+        ? '${remainingDays?.abs() ?? 0} DAYS OVERDUE'
+        : remainingDays != null
+            ? '$remainingDays DAYS REMAINING'
+            : null;
 
-    final planName = member.activePlanName ?? 'No Plan Configured';
+    final allPlans = ref.watch(plansProvider).valueOrNull ?? GymPlans.all;
+    final planName = member.activePlanNameFor(allPlans) ?? 'No Plan Configured';
     final srNo = member.srNo.isNotEmpty ? member.srNo : member.id;
 
     return Container(
@@ -223,37 +224,44 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 90.w,
-                height: 90.w,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(4.w),
-                  border: Border.all(color: statusColor, width: 2.w),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(2.w),
-                  child: member.imageUrl != null
-                      ? CachedNetworkImage(
-                          imageUrl: member.imageUrl!,
-                          cacheKey: 'member_${srNo}_header_new',
-                          fit: BoxFit.cover,
-                          placeholder: (context, url) => _buildFallbackAvatar(
+              Hero(
+                tag: 'member-avatar-${member.id}',
+                child: Container(
+                  width: 90.w,
+                  height: 90.w,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(4.w),
+                    border: Border.all(color: statusColor, width: 2.w),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(2.w),
+                    child: member.imageUrl != null
+                        ? CachedNetworkImage(
+                            imageUrl: CloudinaryStorageService.optimizedUrl(
+                              member.imageUrl!,
+                              width: 600,
+                            ),
+                            cacheKey:
+                                'member_${srNo}_header_${member.imageUrl.hashCode}',
+                            fit: BoxFit.cover,
+                            placeholder: (context, url) => _buildFallbackAvatar(
+                              member.name,
+                              statusBgColor,
+                              statusColor,
+                            ),
+                            errorWidget: (context, url, error) =>
+                                _buildFallbackAvatar(
+                              member.name,
+                              statusBgColor,
+                              statusColor,
+                            ),
+                          )
+                        : _buildFallbackAvatar(
                             member.name,
                             statusBgColor,
                             statusColor,
                           ),
-                          errorWidget: (context, url, error) =>
-                              _buildFallbackAvatar(
-                            member.name,
-                            statusBgColor,
-                            statusColor,
-                          ),
-                        )
-                      : _buildFallbackAvatar(
-                          member.name,
-                          statusBgColor,
-                          statusColor,
-                        ),
+                  ),
                 ),
               ),
               SizedBox(width: 16.w),
@@ -274,7 +282,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                     ),
                     SizedBox(height: 4.h),
                     Text(
-                      'ID: $srNo • JOINED: ${member.joiningDate != null ? GymDateUtils.formatDisplayDate(member.joiningDate!).toUpperCase() : "N/A"}',
+                      'ID: $srNo',
                       style: GoogleFonts.jetBrainsMono(
                         fontSize: 10.sp,
                         color: const Color(0xFFC4C9AC),
@@ -282,24 +290,13 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                     ),
                     SizedBox(height: 10.h),
                     Wrap(
-                      spacing: 6.w,
+                      spacing: 8.w,
                       runSpacing: 6.h,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         StatusBadge(status: member.status, compact: true),
-                        Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 8.w,
-                            vertical: 4.h,
-                          ),
-                          decoration: BoxDecoration(
-                            color: statusBgColor,
-                            borderRadius: BorderRadius.circular(2.w),
-                            border: Border.all(
-                              color: statusColor.withValues(alpha: 0.3),
-                            ),
-                          ),
-                          child: Row(
+                        if (detailText != null)
+                          Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Container(
@@ -312,9 +309,9 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                               ),
                               SizedBox(width: 6.w),
                               Text(
-                                statusText,
+                                detailText,
                                 style: GoogleFonts.jetBrainsMono(
-                                  fontSize: 9.sp,
+                                  fontSize: 10.sp,
                                   fontWeight: FontWeight.bold,
                                   color: statusColor,
                                   letterSpacing: 0.5,
@@ -322,7 +319,6 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                               ),
                             ],
                           ),
-                        ),
                       ],
                     ),
                   ],
@@ -347,7 +343,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                 '₹${member.membershipFees.toStringAsFixed(0)}',
               ),
               _buildMetricItem(
-                'JOINING DATE',
+                'START DATE',
                 member.joiningDate != null
                     ? GymDateUtils.formatDisplayDate(member.joiningDate!)
                     : 'N/A',
@@ -363,19 +359,20 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
               ),
             ],
           ),
-          if (isUnpaid || isExpired) ...[
-            SizedBox(height: 16.h),
-            Divider(color: Colors.white.withValues(alpha: 0.05), height: 1),
-            SizedBox(height: 12.h),
-            Row(
-              children: [
-                Expanded(
-                  flex: 2,
+          SizedBox(height: 16.h),
+          Divider(color: Colors.white.withValues(alpha: 0.05), height: 1),
+          SizedBox(height: 12.h),
+          Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: TactileScale(
                   child: ElevatedButton.icon(
                     onPressed: () async {
                       final result = await Navigator.push<bool>(
                         context,
-                        MaterialPageRoute(
+                        SharedAxisPageRoute(
+                          transitionType: SharedAxisTransitionType.vertical,
                           builder: (_) => RenewalScreen(member: member),
                         ),
                       );
@@ -394,7 +391,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                     ),
                     icon: Icon(Icons.account_balance_wallet_outlined, size: 16.w),
                     label: Text(
-                      isUnpaid ? 'COLLECT PAYMENT' : 'RENEW MEMBERSHIP',
+                      'RENEW MEMBERSHIP',
                       style: GoogleFonts.anton(
                         fontSize: 12.sp,
                         letterSpacing: 0.5,
@@ -402,49 +399,53 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                     ),
                   ),
                 ),
-                SizedBox(width: 8.w),
-                Container(
-                  width: 44.w,
-                  height: 44.w,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1F3A22),
-                    borderRadius: BorderRadius.circular(6.w),
-                    border: Border.all(
-                      color: AppTheme.primary.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    onPressed: () => SharingUtils.sendWhatsApp(context, member),
-                    icon: Icon(Icons.chat, color: AppTheme.primary, size: 18.w),
-                    tooltip: 'Send WhatsApp Reminder',
+              ),
+              SizedBox(width: 8.w),
+              Container(
+                width: 48.w,
+                height: 48.w,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1F3A22),
+                  borderRadius: BorderRadius.circular(6.w),
+                  border: Border.all(
+                    color: AppTheme.primary.withValues(alpha: 0.3),
                   ),
                 ),
-                SizedBox(width: 8.w),
-                Container(
-                  width: 44.w,
-                  height: 44.w,
-                  decoration: BoxDecoration(
-                    color: AppTheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(6.w),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.05),
-                    ),
-                  ),
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    onPressed: () => SharingUtils.sendSms(context, member),
-                    icon: Icon(
-                      Icons.message_outlined,
-                      color: AppTheme.mutedText,
-                      size: 18.w,
-                    ),
-                    tooltip: 'Send SMS Reminder',
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  onPressed: () => ref
+                      .read(whatsAppSharingServiceProvider)
+                      .sendWhatsApp(context, member),
+                  icon: Icon(Icons.chat, color: AppTheme.primary, size: 18.w),
+                  tooltip: 'Send WhatsApp Reminder',
+                ),
+              ),
+              SizedBox(width: 8.w),
+              Container(
+                width: 48.w,
+                height: 48.w,
+                decoration: BoxDecoration(
+                  color: AppTheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(6.w),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.05),
                   ),
                 ),
-              ],
-            ),
-          ],
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  onPressed: () => ref
+                      .read(whatsAppSharingServiceProvider)
+                      .sendSms(context, member),
+                  icon: Icon(
+                    Icons.message_outlined,
+                    color: AppTheme.mutedText,
+                    size: 18.w,
+                  ),
+                  tooltip: 'Send SMS Reminder',
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -517,17 +518,22 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
   Widget _buildOverviewTab(BuildContext context, Member member) {
     final phoneNo =
         member.rawData['Phone_No']?.toString() ?? member.contactNumber;
-    final srNo = member.srNo.isNotEmpty ? member.srNo : member.id;
     final monthsRaw = member.rawData['Months']?.toString().trim();
-    final activePlan = GymPlans.resolvePlanKey(
-      member.rawData,
-      member.membershipFees,
-    );
+    final allPlans = ref.watch(plansProvider).valueOrNull ?? GymPlans.all;
+    final resolvedById = GymPlans.byId(member.planId, plans: allPlans);
+    final activePlan = resolvedById?.key ??
+        GymPlans.resolvePlanKey(
+          member.rawData,
+          member.membershipFees,
+          plans: allPlans,
+        );
     final monthsText = (monthsRaw != null && monthsRaw.isNotEmpty)
         ? '$monthsRaw Months'
-        : (activePlan != null
-            ? '${GymPlans.byKey(activePlan)?.months ?? ''} Months'
-            : 'Not Set');
+        : (resolvedById != null
+            ? '${resolvedById.months} Months'
+            : (activePlan != null
+                ? '${GymPlans.byKey(activePlan, plans: allPlans)?.months ?? ''} Months'
+                : 'Not Set'));
 
     return SingleChildScrollView(
       padding: EdgeInsets.all(16.w),
@@ -535,51 +541,22 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildInfoSection(
-            'BASIC DETAILS',
-            Icons.info_outline,
+            'CONTACT & BILLING',
+            Icons.receipt_long_outlined,
             [
-              _buildDetailItem(
-                'Serial Number',
-                srNo.isNotEmpty ? srNo : 'Not Set',
-              ),
-              _buildDetailItem('Full Name', member.name),
               _buildDetailItem(
                 'Phone Number',
                 phoneNo.isNotEmpty ? phoneNo : 'Not Set',
-              ),
-            ],
-          ),
-          SizedBox(height: 16.h),
-          _buildInfoSection(
-            'MEMBERSHIP DETAILS',
-            Icons.card_membership_outlined,
-            [
-              _buildDetailItem(
-                'Start Date',
-                member.joiningDate != null
-                    ? GymDateUtils.formatDisplayDate(member.joiningDate!)
-                    : 'Not Set',
-              ),
-              _buildDetailItem(
-                'Expiry Date',
-                member.membershipExpiryDate != null
-                    ? GymDateUtils.formatDisplayDate(
-                        member.membershipExpiryDate!,
-                      )
-                    : 'Not Set',
               ),
               _buildDetailItem(
                 'Payment Date',
                 member.paymentDate != null
                     ? GymDateUtils.formatDisplayDate(member.paymentDate!)
-                    : 'Payment Pending',
-                valueColor: member.paymentDate == null ? AppTheme.error : null,
+                    : 'Not Set',
               ),
               _buildDetailItem('Cycle Duration', monthsText),
             ],
           ),
-          SizedBox(height: 16.h),
-          _buildActivePlansSection(member),
         ],
       ),
     );
@@ -658,137 +635,18 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
     );
   }
 
-  Widget _buildActivePlansSection(Member member) {
-    final wtPlans = {
-      'Monthly Plan': member.rawData['Weight_Month'],
-      'Quarterly Plan': member.rawData['Weight_Quarterly'],
-      'Half-Yearly Plan': member.rawData['Weight_HalfYear'],
-      'Yearly Plan': member.rawData['Weight_Yearly'],
-    };
-
-    final cardioPlans = {
-      'Monthly Plan': member.rawData['Cardio_Weight_Month'],
-      'Quarterly Plan': member.rawData['Cardio_Weight_Quarterly'],
-      'Half-Yearly Plan': member.rawData['Cardio_Weight_HalfYear'],
-      'Yearly Plan': member.rawData['Cardio_Weight_Yearly'],
-    };
-
-    final hasWt = wtPlans.values
-        .any((v) => v != null && v.toString().isNotEmpty && v.toString() != '0');
-    final hasCardio = cardioPlans.values
-        .any((v) => v != null && v.toString().isNotEmpty && v.toString() != '0');
-
-    if (!hasWt && !hasCardio) return const SizedBox.shrink();
-
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(16.w),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(8.w),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.fitness_center, size: 20.w, color: AppTheme.primary),
-              SizedBox(width: 8.w),
-              Text(
-                'SUBSCRIBED TRAINING PLANS',
-                style: GoogleFonts.anton(
-                  fontSize: 14.sp,
-                  color: Colors.white,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 12.h),
-          if (hasWt) ...[
-            Text(
-              'WEIGHT TRAINING',
-              style: GoogleFonts.jetBrainsMono(
-                fontSize: 11.sp,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.primary,
-              ),
-            ),
-            SizedBox(height: 6.h),
-            ...wtPlans.entries
-                .where((e) =>
-                    e.value != null &&
-                    e.value.toString().isNotEmpty &&
-                    e.value.toString() != '0')
-                .map((e) => _buildPlanRow(e.key, e.value.toString())),
-            SizedBox(height: 12.h),
-          ],
-          if (hasCardio) ...[
-            Text(
-              'CARDIO + WEIGHTS',
-              style: GoogleFonts.jetBrainsMono(
-                fontSize: 11.sp,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.primary,
-              ),
-            ),
-            SizedBox(height: 6.h),
-            ...cardioPlans.entries
-                .where((e) =>
-                    e.value != null &&
-                    e.value.toString().isNotEmpty &&
-                    e.value.toString() != '0')
-                .map((e) => _buildPlanRow(e.key, e.value.toString())),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPlanRow(String name, String rate) {
-    return Container(
-      margin: EdgeInsets.symmetric(vertical: 4.h),
-      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(4.w),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.04)),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            name.toUpperCase(),
-            style: GoogleFonts.jetBrainsMono(
-              fontSize: 11.sp,
-              color: AppTheme.onSurface,
-            ),
-          ),
-          Text(
-            '₹$rate',
-            style: GoogleFonts.anton(
-              fontSize: 13.sp,
-              color: AppTheme.primary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildHistoryTab(BuildContext context) {
     final historyAsync = ref.watch(membershipHistoryProvider(widget.memberId));
 
     return historyAsync.when(
       loading: () => const Center(
-        child: CircularProgressIndicator(color: AppTheme.primary),
+        child: ExpressiveLoader(),
       ),
       error: (error, _) => Center(
         child: Padding(
           padding: EdgeInsets.all(24.w),
           child: Text(
-            'Failed to load history:\n$error',
+            'Failed to load history:\n${friendlyErrorMessage(error, tag: 'MemberDetail')}',
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.red[300], fontSize: 13.sp),
           ),
@@ -835,11 +693,13 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
     );
   }
 
-  Widget _buildTimelineItem(MembershipHistory item, bool isLast) {
+  Widget _buildTimelineItem(
+    MembershipHistory item,
+    bool isLast,
+  ) {
     final hasPaid = item.paymentDate != null;
-    final dotColor = hasPaid ? AppTheme.primary : AppTheme.error;
-    final dotBg =
-        hasPaid ? const Color(0xFF1F3A22) : const Color(0xFF3A1F1F);
+    const dotColor = AppTheme.primary;
+    const dotBg = Color(0xFF1F3A22);
 
     return IntrinsicHeight(
       child: Row(
@@ -904,7 +764,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                           borderRadius: BorderRadius.circular(2.w),
                         ),
                         child: Text(
-                          hasPaid ? 'PAID' : 'UNPAID',
+                          'PAID',
                           style: GoogleFonts.jetBrainsMono(
                             fontSize: 9.sp,
                             fontWeight: FontWeight.bold,
@@ -937,12 +797,10 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                       Text(
                         hasPaid
                             ? 'Paid on: ${GymDateUtils.formatDisplayDate(item.paymentDate!)}'
-                            : 'Payment Pending',
+                            : 'Paid on: N/A',
                         style: GoogleFonts.jetBrainsMono(
                           fontSize: 10.sp,
-                          color: hasPaid ? AppTheme.mutedText : AppTheme.error,
-                          fontWeight:
-                              hasPaid ? FontWeight.normal : FontWeight.bold,
+                          color: AppTheme.mutedText,
                         ),
                       ),
                     ],
@@ -956,123 +814,142 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
     );
   }
 
-  void _showDeleteDialog(BuildContext context, Member member) {
+  Future<void> _showDeleteDialog(BuildContext context, Member member) async {
     final confirmController = TextEditingController();
     String? errorText;
     bool isDeleting = false;
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (builderContext, setDialogState) => AlertDialog(
-          title: Text('DELETE MEMBER', style: GoogleFonts.anton(letterSpacing: 1)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'This will permanently delete ${member.name.toUpperCase()}.\n\n'
-                'Type the name to confirm:',
-                style: TextStyle(fontSize: 13.sp),
+    try {
+      await showModal<void>(
+        context: context,
+        configuration: const FadeScaleTransitionConfiguration(),
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (builderContext, setDialogState) => AlertDialog(
+            title:
+                Text('DELETE MEMBER', style: GoogleFonts.anton(letterSpacing: 1)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'This will permanently delete ${member.name.toUpperCase()}.\n\n'
+                  'Type the name to confirm:',
+                  style: TextStyle(fontSize: 13.sp),
+                ),
+                SizedBox(height: 12.h),
+                TextField(
+                  controller: confirmController,
+                  decoration: InputDecoration(
+                    hintText: 'Type member name here',
+                    hintStyle: GoogleFonts.jetBrainsMono(
+                      fontSize: 12.sp,
+                      color: AppTheme.mutedText,
+                    ),
+                    errorText: errorText,
+                    errorStyle: const TextStyle(color: AppTheme.error),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(4.w),
+                      borderSide: const BorderSide(color: Colors.white10),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(4.w),
+                      borderSide: const BorderSide(color: Colors.white10),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(4.w),
+                      borderSide:
+                          const BorderSide(color: AppTheme.primary, width: 1.5),
+                    ),
+                    filled: true,
+                    fillColor: AppTheme.surfaceContainerLow,
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12.w,
+                      vertical: 10.h,
+                    ),
+                  ),
+                  style: GoogleFonts.jetBrainsMono(
+                    fontSize: 13.sp,
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  autofocus: true,
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed:
+                    isDeleting ? null : () => Navigator.pop(dialogContext),
+                child: Text(
+                  'CANCEL',
+                  style: GoogleFonts.anton(color: Colors.white70),
+                ),
               ),
-              SizedBox(height: 12.h),
-              TextField(
-                controller: confirmController,
-                decoration: InputDecoration(
-                  hintText: 'Type member name here',
-                  hintStyle: GoogleFonts.jetBrainsMono(
-                    fontSize: 12.sp,
-                    color: AppTheme.mutedText,
-                  ),
-                  errorText: errorText,
-                  errorStyle: const TextStyle(color: AppTheme.error),
-                  border: OutlineInputBorder(
+              ElevatedButton(
+                onPressed: isDeleting
+                    ? null
+                    : () async {
+                        if (confirmController.text.trim().toLowerCase() !=
+                            member.name.trim().toLowerCase()) {
+                          setDialogState(() {
+                            errorText = 'Name does not match.';
+                          });
+                          return;
+                        }
+                        setDialogState(() => isDeleting = true);
+                        final result = await ref
+                            .read(memberListProvider.notifier)
+                            .deleteMember(member.id);
+                        if (!dialogContext.mounted) return;
+                        await result.when(
+                          success: (_) async {
+                            if (mounted &&
+                                member.imageUrl != null &&
+                                member.imageUrl!.contains('cloudinary.com')) {
+                              await ref
+                                  .read(cloudinaryStorageServiceProvider)
+                                  .deleteImageByUrl(member.imageUrl!);
+                            }
+                            if (dialogContext.mounted) {
+                              Navigator.pop(dialogContext);
+                            }
+                            if (context.mounted) {
+                              Navigator.pop(context);
+                            }
+                          },
+                          failure: (f) async {
+                            if (dialogContext.mounted) {
+                              Navigator.pop(dialogContext);
+                            }
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content:
+                                      Text('Failed to delete: ${f.message}'),
+                                ),
+                              );
+                            }
+                          },
+                        );
+                      },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.error,
+                  foregroundColor: const Color(0xFF690005),
+                  shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(4.w),
-                    borderSide: const BorderSide(color: Colors.white10),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(4.w),
-                    borderSide: const BorderSide(color: Colors.white10),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(4.w),
-                    borderSide:
-                        const BorderSide(color: AppTheme.primary, width: 1.5),
-                  ),
-                  filled: true,
-                  fillColor: AppTheme.surfaceContainerLow,
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: 12.w,
-                    vertical: 10.h,
                   ),
                 ),
-                style: GoogleFonts.jetBrainsMono(
-                  fontSize: 13.sp,
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
+                child: Text(
+                  isDeleting ? 'DELETING...' : 'DELETE',
+                  style: GoogleFonts.anton(),
                 ),
-                autofocus: true,
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: isDeleting ? null : () => Navigator.pop(dialogContext),
-              child: Text(
-                'CANCEL',
-                style: GoogleFonts.anton(color: Colors.white70),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: isDeleting
-                  ? null
-                  : () async {
-                      if (confirmController.text.trim().toLowerCase() !=
-                          member.name.trim().toLowerCase()) {
-                        setDialogState(() {
-                          errorText = 'Name does not match.';
-                        });
-                        return;
-                      }
-                      setDialogState(() => isDeleting = true);
-                      final result = await ref
-                          .read(memberListProvider.notifier)
-                          .deleteMember(member.id);
-                      if (!dialogContext.mounted) return;
-                      result.when(
-                        success: (_) {
-                          Navigator.pop(dialogContext);
-                          if (context.mounted) {
-                            Navigator.pop(context);
-                          }
-                        },
-                        failure: (f) {
-                          Navigator.pop(dialogContext);
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Failed to delete: ${f.message}'),
-                              ),
-                            );
-                          }
-                        },
-                      );
-                    },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.error,
-                foregroundColor: const Color(0xFF690005),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(4.w),
-                ),
-              ),
-              child: Text(
-                isDeleting ? 'DELETING...' : 'DELETE',
-                style: GoogleFonts.anton(),
-              ),
-            ),
-          ],
         ),
-      ),
-    );
+      );
+    } finally {
+      confirmController.dispose();
+    }
   }
 }

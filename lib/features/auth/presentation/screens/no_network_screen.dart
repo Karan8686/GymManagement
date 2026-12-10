@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/config/app_motion.dart';
 import '../../../../core/config/app_theme.dart';
 
 class NoNetworkScreen extends StatelessWidget {
@@ -13,77 +14,93 @@ class NoNetworkScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppTheme.background,
       body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: EdgeInsets.all(24.w),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 112.w,
-                  height: 112.w,
-                  decoration: BoxDecoration(
-                    color: AppTheme.surfaceContainer,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: AppTheme.error.withValues(alpha: 0.35),
-                      width: 1.5,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppTheme.error.withValues(alpha: 0.12),
-                        blurRadius: 24,
-                        offset: const Offset(0, 8),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              padding: EdgeInsets.all(24.w),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight - 48.w,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                StaggeredEntrance(
+                  index: 0,
+                  child: Container(
+                    width: 112.w,
+                    height: 112.w,
+                    decoration: BoxDecoration(
+                      color: AppTheme.surfaceContainer,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppTheme.error.withValues(alpha: 0.35),
+                        width: 1.5,
                       ),
-                    ],
-                  ),
-                  child: Icon(
-                    Icons.wifi_off_rounded,
-                    size: 52.w,
-                    color: AppTheme.error,
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppTheme.error.withValues(alpha: 0.12),
+                          blurRadius: 24,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: Icon(
+                      Icons.wifi_off_rounded,
+                      size: 52.w,
+                      color: AppTheme.error,
+                    ),
                   ),
                 ),
                 SizedBox(height: 28.h),
-                Text(
-                  'NO INTERNET CONNECTION',
-                  style: GoogleFonts.anton(
-                    fontSize: 24.sp,
-                    letterSpacing: 1.2,
-                    color: AppTheme.error,
+                StaggeredEntrance(
+                  index: 1,
+                  child: Text(
+                    'NO INTERNET CONNECTION',
+                    style: GoogleFonts.anton(
+                      fontSize: 24.sp,
+                      letterSpacing: 1.2,
+                      color: AppTheme.error,
+                    ),
+                    textAlign: TextAlign.center,
                   ),
-                  textAlign: TextAlign.center,
                 ),
                 SizedBox(height: 12.h),
-                Text(
-                  'Please check your internet connection and try again.\nYou can still view cached data if available.',
-                  style: TextStyle(
-                    fontSize: 13.sp,
-                    color: AppTheme.mutedText,
-                    height: 1.5,
+                StaggeredEntrance(
+                  index: 2,
+                  child: Text(
+                    'Please check your internet connection and try again.\nYou can still view cached data if available.',
+                    style: TextStyle(
+                      fontSize: 13.sp,
+                      color: AppTheme.mutedText,
+                      height: 1.5,
+                    ),
+                    textAlign: TextAlign.center,
                   ),
-                  textAlign: TextAlign.center,
                 ),
                 SizedBox(height: 40.h),
                 if (onRetry != null) ...[
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50.h,
-                    child: ElevatedButton.icon(
-                      onPressed: onRetry,
-                      icon: Icon(Icons.refresh_rounded, size: 20.w),
-                      label: Text(
-                        'RETRY CONNECTION',
-                        style: GoogleFonts.anton(
-                          fontSize: 15.sp,
-                          letterSpacing: 1,
+                  TactileScale(
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 50.h,
+                      child: ElevatedButton.icon(
+                        onPressed: onRetry,
+                        icon: Icon(Icons.refresh_rounded, size: 20.w),
+                        label: Text(
+                          'RETRY CONNECTION',
+                          style: GoogleFonts.anton(
+                            fontSize: 15.sp,
+                            letterSpacing: 1,
+                          ),
                         ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primary,
-                        foregroundColor: AppTheme.onPrimary,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8.w),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primary,
+                          foregroundColor: AppTheme.onPrimary,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8.w),
+                          ),
                         ),
                       ),
                     ),
@@ -116,8 +133,10 @@ class NoNetworkScreen extends StatelessWidget {
                     ),
                   ),
               ],
-            ),
-          ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

@@ -1,0 +1,5 @@
+{
+  "SUPABASE_URL": "https://your-project-ref.supabase.co",
+  "SUPABASE_ANON_KEY": "your-supabase-anon-key",
+  "OAUTH_REDIRECT_URL": "com.example.classes://login-callback"
+}

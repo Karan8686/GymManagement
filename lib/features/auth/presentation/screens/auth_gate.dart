@@ -1,5 +1,7 @@
+import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/config/app_motion.dart';
 import '../../../../core/config/app_theme.dart';
 import '../../../members/presentation/screens/main_shell.dart';
 import '../auth_providers.dart';
@@ -14,19 +16,32 @@ class AuthGate extends ConsumerWidget {
     final authChanges = ref.watch(authStateChangesProvider);
     final isAuthenticated = ref.watch(isAuthenticatedProvider);
 
+    final Widget currentChild;
     if (isAuthenticated) {
-      return const MainShell();
-    }
-
-    if (authChanges.isLoading) {
-      return const Scaffold(
+      currentChild = const MainShell(key: ValueKey<String>('main_shell'));
+    } else if (authChanges.isLoading) {
+      currentChild = const Scaffold(
+        key: ValueKey<String>('auth_loading'),
         backgroundColor: AppTheme.background,
         body: Center(
-          child: CircularProgressIndicator(color: AppTheme.primary),
+          child: ExpressiveLoader(),
         ),
       );
+    } else {
+      currentChild = const LoginScreen(key: ValueKey<String>('login_screen'));
     }
 
-    return const LoginScreen();
+    return PageTransitionSwitcher(
+      duration: AppMotion.duration(context, AppMotion.route),
+      transitionBuilder: (child, primaryAnimation, secondaryAnimation) {
+        return FadeThroughTransition(
+          animation: primaryAnimation,
+          secondaryAnimation: secondaryAnimation,
+          fillColor: AppTheme.background,
+          child: child,
+        );
+      },
+      child: currentChild,
+    );
   }
 }

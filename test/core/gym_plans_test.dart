@@ -101,5 +101,101 @@ void main() {
       expect(GymPlans.resolvePlanLabel({}, 1250), 'Custom (₹1250)');
       expect(GymPlans.resolvePlanLabel({}, 0), isNull);
     });
+
+    test('GymPlan supports fromSupabase, toSupabase, and copyWith', () {
+      final plan = GymPlan.fromSupabase({
+        'id': 'plan-1',
+        'key': 'PT_Monthly',
+        'label': 'PT Monthly',
+        'category': 'Personal Training',
+        'fee': 2500,
+        'months': 1,
+        'is_active': false,
+        'sort_order': 9,
+      });
+
+      expect(plan.id, 'plan-1');
+      expect(plan.key, 'PT_Monthly');
+      expect(plan.label, 'PT Monthly');
+      expect(plan.category, 'Personal Training');
+      expect(plan.fee, 2500.0);
+      expect(plan.months, 1);
+      expect(plan.isActive, isFalse);
+      expect(plan.sortOrder, 9);
+
+      final updated = plan.copyWith(fee: 3000, isActive: true);
+      expect(updated.fee, 3000.0);
+      expect(updated.isActive, isTrue);
+      expect(updated.key, 'PT_Monthly');
+
+      final json = updated.toSupabase();
+      expect(json['id'], 'plan-1');
+      expect(json['key'], 'PT_Monthly');
+      expect(json['fee'], 3000.0);
+      expect(json['is_active'], isTrue);
+      expect(json['sort_order'], 9);
+    });
+
+    test('resolvePlanKey and resolvePlanLabel accept custom plans list', () {
+      const customPlans = [
+        GymPlan(
+          id: 'p1',
+          key: 'PT_Monthly',
+          label: 'PT Monthly',
+          category: 'PT',
+          fee: 2500,
+          months: 1,
+        ),
+      ];
+
+      expect(
+        GymPlans.resolvePlanKey({'PT_Monthly': '2500'}, 0, plans: customPlans),
+        'PT_Monthly',
+      );
+      expect(
+        GymPlans.resolvePlanKey({}, 2500, plans: customPlans),
+        'PT_Monthly',
+      );
+      expect(
+        GymPlans.resolvePlanLabel({}, 2500, plans: customPlans),
+        'PT Monthly',
+      );
+      expect(
+        GymPlans.resolvePlanLabel({}, 600, plans: customPlans),
+        'Custom (₹600)',
+      );
+    });
+
+    test('byFee ignores fee <= 0 and resolvePlanKey handles fee == 0 plans', () {
+      const plansWithFree = [
+        GymPlan(
+          id: 'free-1',
+          key: 'Trial_Free',
+          label: 'Free Trial',
+          category: 'Trial',
+          fee: 0,
+          months: 1,
+        ),
+        GymPlan(
+          id: 'paid-1',
+          key: 'PT_Monthly',
+          label: 'PT Monthly',
+          category: 'PT',
+          fee: 2500,
+          months: 1,
+        ),
+      ];
+
+      expect(GymPlans.byFee(0, plans: plansWithFree), isNull);
+      expect(GymPlans.resolvePlanKey({}, 0, plans: plansWithFree), isNull);
+      expect(
+        GymPlans.resolvePlanKey({'Trial_Free': '0'}, 0, plans: plansWithFree),
+        'Trial_Free',
+      );
+      expect(
+        GymPlans.resolvePlanLabel({}, 999.5, plans: plansWithFree),
+        'Custom (₹999.5)',
+      );
+    });
   });
 }

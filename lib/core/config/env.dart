@@ -1,25 +1,53 @@
-/// Environment configuration loaded via `--dart-define` with safe defaults.
+/// Compile-time environment configuration loaded via `--dart-define` or
+/// `--dart-define-from-file=dart_defines.json`.
 abstract final class Env {
   static const String supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
-    defaultValue: 'https://jwbvsvweyyslanamdkde.supabase.co',
+    defaultValue: '',
   );
 
   static const String supabaseAnonKey = String.fromEnvironment(
     'SUPABASE_ANON_KEY',
-    defaultValue:
-        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp3YnZzdndleXlzbGFuYW1ka2RlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ3MjAwMjUsImV4cCI6MjEwMDI5NjAyNX0.qcGA66p-jU2oDXlF8tHY8n0dGYIrVwAnnnimqzsior4',
+    defaultValue: '',
   );
 
-  static const String googleIosClientId = String.fromEnvironment(
-    'GOOGLE_IOS_CLIENT_ID',
-    defaultValue:
-        '869179861968-hvjrh9u6vvgkvg2hipi2mknofbqt4bo3.apps.googleusercontent.com',
+  static const String oauthRedirectUrl = String.fromEnvironment(
+    'OAUTH_REDIRECT_URL',
+    defaultValue: 'com.example.classes://login-callback',
   );
 
-  static const String googleServerClientId = String.fromEnvironment(
-    'GOOGLE_SERVER_CLIENT_ID',
-    defaultValue:
-        '869179861968-ooe584qgq2u2c0jkua1gjdmd53fpofea.apps.googleusercontent.com',
+  // Optional compile-time overrides; at runtime these are loaded from
+  // `public.app_config` via [AppConfigService].
+  static const String cloudinaryCloudName = String.fromEnvironment(
+    'CLOUDINARY_CLOUD_NAME',
+    defaultValue: '',
   );
+
+  static const String cloudinaryUploadPreset = String.fromEnvironment(
+    'CLOUDINARY_UPLOAD_PRESET',
+    defaultValue: '',
+  );
+
+  static const String whatsappBackendUrl = String.fromEnvironment(
+    'WHATSAPP_BACKEND_URL',
+    defaultValue: '',
+  );
+
+  static const String defaultSheetExportUrl = String.fromEnvironment(
+    'DEFAULT_SHEET_URL',
+    defaultValue: '',
+  );
+
+  /// Validates that required Supabase bootstrap configuration is present.
+  static void validate() {
+    final missing = <String>[];
+    if (supabaseUrl.trim().isEmpty) missing.add('SUPABASE_URL');
+    if (supabaseAnonKey.trim().isEmpty) missing.add('SUPABASE_ANON_KEY');
+    if (missing.isNotEmpty) {
+      throw StateError(
+        'Missing required environment configuration: ${missing.join(', ')}. '
+        'Pass them via --dart-define-from-file=dart_defines.json.',
+      );
+    }
+  }
 }

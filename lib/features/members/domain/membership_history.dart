@@ -11,6 +11,7 @@ class MembershipHistory {
   final DateTime? paymentDate;
   final double membershipFees;
   final String? planName;
+  final String? planId;
   final String? notes;
   final DateTime? createdAt;
 
@@ -22,6 +23,7 @@ class MembershipHistory {
     this.paymentDate,
     required this.membershipFees,
     this.planName,
+    this.planId,
     this.notes,
     this.createdAt,
   });
@@ -31,14 +33,28 @@ class MembershipHistory {
     final fee =
         feeRaw != null ? (double.tryParse(feeRaw.toString()) ?? 0.0) : 0.0;
 
+    final startDate = GymDateUtils.parseDate(json['start_date']);
+    if (startDate == null) {
+      throw FormatException(
+        'Invalid or missing start_date in MembershipHistory: ${json['start_date']}',
+      );
+    }
+    final endDate = GymDateUtils.parseDate(json['end_date']);
+    if (endDate == null) {
+      throw FormatException(
+        'Invalid or missing end_date in MembershipHistory: ${json['end_date']}',
+      );
+    }
+
     return MembershipHistory(
       id: json['id']?.toString() ?? '',
       memberId: json['member_id']?.toString() ?? '',
-      startDate: GymDateUtils.parseDate(json['start_date']) ?? DateTime.now(),
-      endDate: GymDateUtils.parseDate(json['end_date']) ?? DateTime.now(),
+      startDate: startDate,
+      endDate: endDate,
       paymentDate: GymDateUtils.parseDate(json['payment_date']),
       membershipFees: fee,
       planName: json['plan_name']?.toString(),
+      planId: json['plan_id']?.toString(),
       notes: json['notes']?.toString(),
       createdAt: GymDateUtils.parseDate(json['created_at']),
     );
@@ -53,6 +69,7 @@ class MembershipHistory {
       'payment_date': paymentDate?.toIso8601String(),
       'membership_fees': membershipFees,
       if (planName != null) 'plan_name': planName,
+      if (planId != null && planId!.isNotEmpty) 'plan_id': planId,
       if (notes != null) 'notes': notes,
     };
   }

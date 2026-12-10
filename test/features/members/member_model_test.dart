@@ -1,3 +1,4 @@
+import 'package:classes/core/config/gym_plans.dart';
 import 'package:classes/features/members/domain/member.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -130,6 +131,47 @@ void main() {
       expect(updated.paymentDate, isNull);
       expect(updated.imageUrl, isNull);
       expect(updated.rawData, original.rawData);
+    });
+  });
+
+  group('Member.planId and GymPlans.byId', () {
+    test('fromSupabase, toSupabase, and copyWith preserve planId', () {
+      final member = Member.fromSupabase({
+        'id': 'm-plan-1',
+        'sr_no': '10',
+        'name': 'Plan User',
+        'phone_no': '919876543210',
+        'membership_fees': 800,
+        'plan_id': 'plan-uuid-1',
+      });
+
+      expect(member.planId, 'plan-uuid-1');
+      expect(member.toSupabase()['plan_id'], 'plan-uuid-1');
+
+      final updated = member.copyWith(planId: 'plan-uuid-2');
+      expect(updated.planId, 'plan-uuid-2');
+    });
+
+    test('activePlanNameFor resolves via planId without rawData', () {
+      const customPlan = GymPlan(
+        id: 'plan-uuid-99',
+        key: 'Custom_VIP',
+        label: 'VIP Yearly',
+        category: 'VIP',
+        fee: 9999,
+        months: 12,
+      );
+      const member = Member(
+        id: 'm1',
+        srNo: '1',
+        name: 'VIP Member',
+        contactNumber: '919876543210',
+        membershipFees: 500, // intentionally different from plan fee
+        planId: 'plan-uuid-99',
+      );
+
+      expect(GymPlans.byId('plan-uuid-99', plans: [customPlan]), isNotNull);
+      expect(member.activePlanNameFor([customPlan]), 'VIP Yearly');
     });
   });
 

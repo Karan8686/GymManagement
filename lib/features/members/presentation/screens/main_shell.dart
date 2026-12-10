@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../../../../core/config/app_motion.dart';
 import '../../../../core/config/app_theme.dart';
 import 'expired_analytics_screen.dart';
 import 'home_screen.dart';
@@ -13,9 +15,12 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell>
+    with SingleTickerProviderStateMixin {
   int _selectedIndex = 0;
   late final PageController _pageController;
+  late final AnimationController _jumpFadeController;
+  late final Animation<double> _jumpFadeAnimation;
 
   static const List<Widget> _pages = <Widget>[
     HomeScreen(key: ValueKey<int>(0)),
@@ -27,36 +32,78 @@ class _MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     _pageController = PageController(initialPage: _selectedIndex);
+    _jumpFadeController = AnimationController(
+      vsync: this,
+      duration: AppMotion.fast,
+      value: 1.0,
+    );
+    _jumpFadeAnimation = CurvedAnimation(
+      parent: _jumpFadeController,
+      curve: AppMotion.standardCurve,
+    );
   }
 
   @override
   void dispose() {
+    _jumpFadeController.dispose();
     _pageController.dispose();
     super.dispose();
+  }
+
+  void _onDestinationSelected(int index) {
+    HapticFeedback.selectionClick();
+    if (index == _selectedIndex) {
+      return;
+    }
+
+    final isNonAdjacent = (index - _selectedIndex).abs() > 1;
+    setState(() {
+      _selectedIndex = index;
+    });
+
+    if (isNonAdjacent) {
+      _pageController.jumpToPage(index);
+      final fadeDuration = AppMotion.duration(context, AppMotion.fast);
+      if (fadeDuration == Duration.zero) {
+        _jumpFadeController.value = 1.0;
+      } else {
+        _jumpFadeController.duration = fadeDuration;
+        _jumpFadeController.forward(from: 0.0);
+      }
+    } else {
+      _pageController.animateToPage(
+        index,
+        duration: AppMotion.duration(context, AppMotion.route),
+        curve: AppMotion.standardCurve,
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       extendBody: true,
-      body: PageView.custom(
-        controller: _pageController,
-        onPageChanged: (index) {
-          setState(() {
-            _selectedIndex = index;
-          });
-        },
-        childrenDelegate: SliverChildBuilderDelegate(
-          (context, index) => _pages[index],
-          childCount: _pages.length,
-          findChildIndexCallback: (Key key) {
-            if (key is ValueKey<int>) {
-              return key.value;
-            }
-            return null;
+      body: FadeTransition(
+        opacity: _jumpFadeAnimation,
+        child: PageView.custom(
+          controller: _pageController,
+          onPageChanged: (index) {
+            setState(() {
+              _selectedIndex = index;
+            });
           },
+          childrenDelegate: SliverChildBuilderDelegate(
+            (context, index) => _pages[index],
+            childCount: _pages.length,
+            findChildIndexCallback: (Key key) {
+              if (key is ValueKey<int>) {
+                return key.value;
+              }
+              return null;
+            },
+          ),
+          physics: const BouncingScrollPhysics(),
         ),
-        physics: const BouncingScrollPhysics(),
       ),
       bottomNavigationBar: SafeArea(
         child: Container(
@@ -84,16 +131,7 @@ class _MainShellState extends State<MainShell> {
               elevation: 0,
               backgroundColor: Colors.transparent,
               labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              onDestinationSelected: (index) {
-                setState(() {
-                  _selectedIndex = index;
-                });
-                _pageController.animateToPage(
-                  index,
-                  duration: const Duration(milliseconds: 350),
-                  curve: Curves.ease,
-                );
-              },
+              onDestinationSelected: _onDestinationSelected,
               destinations: const [
                 NavigationDestination(
                   icon: Icon(Icons.home_outlined),

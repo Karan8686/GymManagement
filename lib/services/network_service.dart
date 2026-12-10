@@ -1,8 +1,15 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:http/http.dart' as http;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../utils/logger.dart';
+
+final networkServiceProvider = Provider<NetworkService>((ref) {
+  return NetworkService();
+});
+
+final connectivityStreamProvider = StreamProvider<bool>((ref) {
+  return ref.watch(networkServiceProvider).connectionStatus;
+});
 
 class NetworkService {
   static final NetworkService _instance = NetworkService._internal();
@@ -32,36 +39,16 @@ class NetworkService {
       _isConnected = result != ConnectivityResult.none;
       return _isConnected;
     } catch (e) {
-      // Preserve last known state (or assume offline)
       _logError('Error checking connectivity', e);
-      return _isConnected; // or `return false` for stricter offline fallback
+      return _isConnected;
     }
   }
-
-  /// Check if internet is actually reachable (e.g., not just Wi-Fi without internet)
-  Future<bool> checkInternetReachability({Duration timeout = const Duration(seconds: 5)}) async {
-  try {
-    final response = await http.head(
-      Uri.parse('https://www.google.com/generate_204'),
-    ).timeout(timeout); // ✅ Correct: applied to Future
-
-    return response.statusCode == 204;
-  } on SocketException {
-    return false;
-  } on TimeoutException {
-    return false;
-  } catch (e) {
-    _logError('Error checking internet reachability', e);
-    return false;
-  }
-}
 
   /// Current connectivity status (based on last known network state)
   bool get isConnected => _isConnected;
 
   /// Stream of connectivity changes (true = connected, false = offline)
   Stream<bool> get connectionStatus {
-    // Avoid caching stream; let consumer manage subscription
     return _connectivity.onConnectivityChanged
         .map((result) => result != ConnectivityResult.none);
   }

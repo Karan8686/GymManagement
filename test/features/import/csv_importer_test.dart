@@ -25,23 +25,28 @@ class _FakeMemberRepository implements MemberRepository {
       Result.success(List.of(stored));
 
   @override
-  Stream<List<Member>> streamMembers() => Stream.value(List.of(stored));
+  Future<Result<Member>> fetchMemberById(String id) async {
+    for (final m in stored) {
+      if (m.id == id) return Result.success(m);
+    }
+    return const Result.failure(Failure(message: 'Not found'));
+  }
 
   @override
-  Future<Result<Member>> addMember(Member member) async =>
+  Future<Result<Member>> addMember(Member member, {String? planName}) async =>
       Result.success(member);
 
   @override
-  Future<Result<Member>> updateMember(Member member) async =>
+  Future<Result<Member>> updateMember(
+    Member member, {
+    bool recordHistory = false,
+    String? planName,
+  }) async =>
       Result.success(member);
 
   @override
   Future<Result<void>> deleteMember(String id) async =>
       const Result.success(null);
-
-  @override
-  Future<Result<List<Member>>> searchMembers(String query) async =>
-      Result.success(List.of(stored));
 
   @override
   Future<Result<List<MembershipHistory>>> fetchMembershipHistory(
@@ -92,6 +97,16 @@ void main() {
       expect(m.imageUrl, 'https://example.com/a.jpg');
       expect(m.rawData['Weight_Month'], '600');
     });
+
+    test('throws FormatException when required Name column is missing', () {
+      const csv = 'Sr_No,Phone_No\n10,9876543210\n';
+      final rows = CsvImporter.parseCsv(csv);
+
+      expect(
+        () => CsvImporter.csvRowsToMembers(rows),
+        throwsFormatException,
+      );
+    });
   });
 
   group('CsvImporter.importFromCsvString', () {
@@ -117,14 +132,38 @@ void main() {
       expect(progressUpdates, [(100, 105), (105, 105)]);
     });
 
-    test('returns 0 when bulkUpsertMembers fails', () async {
+    test('throws Exception when bulkUpsertMembers fails', () async {
       final repo = _FakeMemberRepository()..failBulkUpsert = true;
       const csv = 'Sr_No,Name,Phone_No\n1,Test User,9876543210\n';
 
-      final count = await CsvImporter.importFromCsvString(csv, repo);
-
-      expect(count, 0);
+      await expectLater(
+        CsvImporter.importFromCsvString(csv, repo),
+        throwsException,
+      );
       expect(repo.stored, isEmpty);
+    });
+
+    test('strips UTF-8 BOM from first header and ignores Months column for fee', () {
+      const csv = '\uFEFFSr_No,Name,Phone_No,Months,Weight_Quarterly\n'
+          '10,Aarav,9876543210,3,1600\n';
+      final rows = CsvImporter.parseCsv(csv);
+      final members = CsvImporter.csvRowsToMembers(rows);
+
+      expect(members, hasLength(1));
+      expect(members.first.srNo, '10');
+      expect(members.first.name, 'Aarav');
+      expect(members.first.membershipFees, 1600.0);
+    });
+
+    test('handles UTF-8 BOM on Name column and case-insensitive plan headers', () {
+      const csv = '\uFEFFName,Phone_No,cardio_weight_month\n'
+          'Riya,9876543211,800\n';
+      final rows = CsvImporter.parseCsv(csv);
+      final members = CsvImporter.csvRowsToMembers(rows);
+
+      expect(members, hasLength(1));
+      expect(members.first.name, 'Riya');
+      expect(members.first.membershipFees, 800.0);
     });
   });
 }

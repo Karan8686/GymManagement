@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 class _InMemoryMemberRepository implements MemberRepository {
   final List<Member> _members;
+  bool? lastRecordHistory;
+  String? lastPlanName;
 
   _InMemoryMemberRepository(List<Member> initial)
       : _members = List.of(initial);
@@ -18,10 +20,15 @@ class _InMemoryMemberRepository implements MemberRepository {
       Result.success(List.of(_members));
 
   @override
-  Stream<List<Member>> streamMembers() => Stream.value(List.of(_members));
+  Future<Result<Member>> fetchMemberById(String id) async {
+    for (final m in _members) {
+      if (m.id == id) return Result.success(m);
+    }
+    return const Result.failure(Failure(message: 'Not found'));
+  }
 
   @override
-  Future<Result<Member>> addMember(Member member) async {
+  Future<Result<Member>> addMember(Member member, {String? planName}) async {
     final created = member.id.isEmpty
         ? member.copyWith(id: 'id-${_members.length + 1}')
         : member;
@@ -30,7 +37,13 @@ class _InMemoryMemberRepository implements MemberRepository {
   }
 
   @override
-  Future<Result<Member>> updateMember(Member member) async {
+  Future<Result<Member>> updateMember(
+    Member member, {
+    bool recordHistory = false,
+    String? planName,
+  }) async {
+    lastRecordHistory = recordHistory;
+    lastPlanName = planName;
     final idx = _members.indexWhere((m) => m.id == member.id);
     if (idx == -1) {
       return const Result.failure(Failure(message: 'Not found'));
@@ -44,10 +57,6 @@ class _InMemoryMemberRepository implements MemberRepository {
     _members.removeWhere((m) => m.id == id);
     return const Result.success(null);
   }
-
-  @override
-  Future<Result<List<Member>>> searchMembers(String query) async =>
-      Result.success(List.of(_members));
 
   @override
   Future<Result<void>> bulkUpsertMembers(List<Member> members) async {
@@ -124,7 +133,7 @@ void main() {
   }
 
   group('member_providers', () {
-    test('memberListProvider loads members and supports add/delete mutations',
+    test('memberListProvider loads members and supports add/update/delete',
         () async {
       final today = localToday();
       final repo = _InMemoryMemberRepository(sampleMembers(today));
@@ -146,13 +155,32 @@ void main() {
       expect(addRes.isSuccess, isTrue);
       expect(container.read(memberListProvider).valueOrNull, hasLength(6));
 
+      final updated = initial.first.copyWith(name: 'Updated Alice');
+      final editRes = await container
+          .read(memberListProvider.notifier)
+          .updateMember(updated);
+      expect(editRes.isSuccess, isTrue);
+      expect(repo.lastRecordHistory, isFalse);
+      expect(repo.lastPlanName, isNull);
+
+      final renewRes = await container
+          .read(memberListProvider.notifier)
+          .updateMember(
+            updated,
+            recordHistory: true,
+            planName: 'Weight Monthly',
+          );
+      expect(renewRes.isSuccess, isTrue);
+      expect(repo.lastRecordHistory, isTrue);
+      expect(repo.lastPlanName, 'Weight Monthly');
+
       final delRes =
           await container.read(memberListProvider.notifier).deleteMember('1');
       expect(delRes.isSuccess, isTrue);
       expect(container.read(memberListProvider).valueOrNull, hasLength(5));
     });
 
-    test('filteredHomeMembersProvider sorts by daysUntilExpiry desc and filters by query',
+    test('filteredHomeMembersProvider sorts by daysUntilExpiry desc and filters by homeSearchQueryProvider',
         () async {
       final today = localToday();
       final repo = _InMemoryMemberRepository(sampleMembers(today));
@@ -163,47 +191,108 @@ void main() {
       final allSorted = container.read(filteredHomeMembersProvider).valueOrNull!;
       expect(allSorted.map((m) => m.id).toList(), ['1', '2', '3', '4', '5']);
 
-      container.read(memberSearchQueryProvider.notifier).state = '104';
+      container.read(homeSearchQueryProvider.notifier).state = '104';
       final bySrNo = container.read(filteredHomeMembersProvider).valueOrNull!;
       expect(bySrNo.map((m) => m.name).toList(), ['Expired Diana']);
 
-      container.read(memberSearchQueryProvider.notifier).state = 'bob';
+      container.read(homeSearchQueryProvider.notifier).state = 'bob';
       final byName = container.read(filteredHomeMembersProvider).valueOrNull!;
       expect(byName.map((m) => m.name).toList(), ['Expiring Bob']);
     });
 
-    test('expiredMembersProvider returns 1..90d expired sorted desc and applies ExpiryRange',
+    test('day-90 boundary appears only in inactiveMembersProvider, not expiredMembersProvider',
         () async {
       final today = localToday();
-      final repo = _InMemoryMemberRepository(sampleMembers(today));
+      final members = [
+        ...sampleMembers(today),
+        Member(
+          id: '6',
+          srNo: '106',
+          name: 'Boundary 90',
+          contactNumber: '9000000006',
+          membershipFees: 600,
+          membershipExpiryDate: today.subtract(const Duration(days: 90)),
+        ),
+      ];
+      final repo = _InMemoryMemberRepository(members);
       final container = createContainer(repo);
 
       await container.read(memberListProvider.future);
 
       final expired = container.read(expiredMembersProvider).valueOrNull!;
+      final inactive = container.read(inactiveMembersProvider).valueOrNull!;
+
       expect(expired.map((m) => m.id).toList(), ['4', '3']);
+      expect(inactive.map((m) => m.id).toList(), ['5', '6']);
+    });
+
+    test('null expiry date appears in expiredMembersProvider when range is null/All and is excluded by specific range',
+        () async {
+      final today = localToday();
+      final members = [
+        ...sampleMembers(today),
+        const Member(
+          id: '7',
+          srNo: '107',
+          name: 'Null Expiry',
+          contactNumber: '9000000007',
+          membershipFees: 600,
+          membershipExpiryDate: null,
+        ),
+      ];
+      final repo = _InMemoryMemberRepository(members);
+      final container = createContainer(repo);
+
+      await container.read(memberListProvider.future);
+
+      final expiredDefault =
+          container.read(expiredMembersProvider).valueOrNull!;
+      expect(expiredDefault.any((m) => m.id == '7'), isTrue);
+
+      container.read(expiredRangeFilterProvider.notifier).state =
+          const ExpiryRange('All', 1, 90);
+      final expiredAll = container.read(expiredMembersProvider).valueOrNull!;
+      expect(expiredAll.any((m) => m.id == '7'), isTrue);
 
       container.read(expiredRangeFilterProvider.notifier).state =
           const ExpiryRange('1-15 Days', 1, 15);
-      final filteredByRange =
-          container.read(expiredMembersProvider).valueOrNull!;
-      expect(filteredByRange.map((m) => m.id).toList(), ['3']);
+      final expired15 = container.read(expiredMembersProvider).valueOrNull!;
+      expect(expired15.map((m) => m.id).toList(), ['3']);
     });
 
-    test('inactiveMembersProvider returns 90+ days expired and filters by query',
-        () async {
+    test('search queries are independent per tab', () async {
       final today = localToday();
       final repo = _InMemoryMemberRepository(sampleMembers(today));
       final container = createContainer(repo);
 
       await container.read(memberListProvider.future);
 
-      final inactive = container.read(inactiveMembersProvider).valueOrNull!;
-      expect(inactive.map((m) => m.id).toList(), ['5']);
+      container.read(homeSearchQueryProvider.notifier).state = 'Alice';
+      expect(
+        container.read(filteredHomeMembersProvider).valueOrNull,
+        hasLength(1),
+      );
+      expect(container.read(expiredMembersProvider).valueOrNull, hasLength(2));
+      expect(container.read(inactiveMembersProvider).valueOrNull, hasLength(1));
 
-      container.read(memberSearchQueryProvider.notifier).state = 'nobody';
-      final empty = container.read(inactiveMembersProvider).valueOrNull!;
-      expect(empty, isEmpty);
+      container.read(expiredSearchQueryProvider.notifier).state = 'Diana';
+      expect(
+        container
+            .read(expiredMembersProvider)
+            .valueOrNull!
+            .map((m) => m.id)
+            .toList(),
+        ['4'],
+      );
+      expect(container.read(inactiveMembersProvider).valueOrNull, hasLength(1));
+
+      container.read(inactiveSearchQueryProvider.notifier).state = 'nobody';
+      expect(container.read(inactiveMembersProvider).valueOrNull, isEmpty);
+      expect(
+        container.read(filteredHomeMembersProvider).valueOrNull,
+        hasLength(1),
+      );
+      expect(container.read(expiredMembersProvider).valueOrNull, hasLength(1));
     });
   });
 }

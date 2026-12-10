@@ -4,10 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/config/app_motion.dart';
 import '../../../../core/config/app_theme.dart';
 import '../../../../core/config/gym_plans.dart';
+import '../../../../core/storage/cloudinary_storage_service.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../domain/member.dart';
+import '../../../plans/presentation/providers/plan_providers.dart';
+import '../../../whatsapp/presentation/providers/whatsapp_providers.dart';
 import '../providers/member_providers.dart';
 import '../widgets/plan_selector.dart';
 import '../widgets/status_badge.dart';
@@ -27,28 +31,37 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
   late DateTime _selectedStartDate;
   late DateTime _selectedExpiryDate;
   bool _isUpdating = false;
-  bool _markAsPaid = true;
 
   @override
   void initState() {
     super.initState();
-    _selectedPlanKey = GymPlans.resolvePlanKey(
+    final activePlans = ref.read(activePlansProvider);
+    final allPlans = ref.read(plansProvider).valueOrNull ?? GymPlans.all;
+    _selectedPlanKey = GymPlans.byId(widget.member.planId, plans: allPlans)?.key ??
+        GymPlans.resolvePlanKey(
           widget.member.rawData,
           widget.member.membershipFees,
+          plans: allPlans,
         ) ??
-        GymPlans.all.first.key;
+        (activePlans.isNotEmpty ? activePlans.first.key : null);
 
-    _selectedPaymentDate = DateTime.now();
-    _selectedStartDate = widget.member.membershipExpiryDate != null
-        ? widget.member.membershipExpiryDate!.add(const Duration(days: 1))
-        : DateTime.now();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    _selectedPaymentDate = now;
+    final expiry = widget.member.membershipExpiryDate;
+    _selectedStartDate = expiry != null
+        ? DateTime(expiry.year, expiry.month, expiry.day)
+            .add(const Duration(days: 1))
+        : today;
 
     _recalculateExpiry(notify: false);
   }
 
   void _recalculateExpiry({bool notify = true}) {
     if (_selectedPlanKey == null) return;
-    final months = GymPlans.byKey(_selectedPlanKey!)?.months ?? 1;
+    final allPlans = ref.read(plansProvider).valueOrNull ?? GymPlans.all;
+    final months =
+        GymPlans.byKey(_selectedPlanKey!, plans: allPlans)?.months ?? 1;
     final calculated = GymDateUtils.addMonths(_selectedStartDate, months)
         .subtract(const Duration(days: 1));
     if (notify) {
@@ -90,11 +103,19 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
     DateTime? firstDate,
   }) async {
     FocusScope.of(context).unfocus();
+    final effectiveFirstDate = firstDate ?? DateTime(2020);
+    final lastDate = DateTime(2030);
+    var clampedInitial = initial;
+    if (clampedInitial.isBefore(effectiveFirstDate)) {
+      clampedInitial = effectiveFirstDate;
+    } else if (clampedInitial.isAfter(lastDate)) {
+      clampedInitial = lastDate;
+    }
     final date = await showDatePicker(
       context: context,
-      initialDate: initial,
-      firstDate: firstDate ?? DateTime(2020),
-      lastDate: DateTime(2030),
+      initialDate: clampedInitial,
+      firstDate: effectiveFirstDate,
+      lastDate: lastDate,
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
@@ -118,54 +139,101 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
     if (_selectedPlanKey == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please select a membership plan'),
-          backgroundColor: Colors.red,
+          content: Text(
+            'Please select a membership plan',
+            style: TextStyle(color: AppTheme.error),
+          ),
         ),
       );
       return;
     }
 
-    final plan = GymPlans.byKey(_selectedPlanKey!)!;
+    final allPlans = ref.read(plansProvider).valueOrNull ?? GymPlans.all;
+    final plan = GymPlans.byKey(_selectedPlanKey!, plans: allPlans) ??
+        GymPlans.byKey(_selectedPlanKey!);
+    if (plan == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Selected plan is no longer available',
+            style: TextStyle(color: AppTheme.error),
+          ),
+        ),
+      );
+      return;
+    }
+    final startDay = DateTime(
+      _selectedStartDate.year,
+      _selectedStartDate.month,
+      _selectedStartDate.day,
+    );
+    final expiryDay = DateTime(
+      _selectedExpiryDate.year,
+      _selectedExpiryDate.month,
+      _selectedExpiryDate.day,
+    );
+    if (expiryDay.isBefore(startDay)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Expiry date cannot be before start date',
+            style: TextStyle(color: AppTheme.error),
+          ),
+        ),
+      );
+      return;
+    }
+
     setState(() => _isUpdating = true);
 
     final updatedData = Map<String, dynamic>.from(widget.member.rawData);
+    for (final p in allPlans) {
+      updatedData[p.key] = '';
+    }
     for (final key in GymPlans.keys) {
       updatedData[key] = '';
     }
-    updatedData[_selectedPlanKey!] = plan.fee.toInt().toString();
+    updatedData[_selectedPlanKey!] = plan.fee == plan.fee.roundToDouble()
+        ? plan.fee.toInt().toString()
+        : plan.fee.toString();
     updatedData['Months'] = plan.months.toString();
     updatedData['Start_Date'] = GymDateUtils.formatDisplayDate(_selectedStartDate);
     updatedData['Due_Date'] = GymDateUtils.formatDisplayDate(_selectedExpiryDate);
-    updatedData['Payment_Date'] = _markAsPaid
-        ? GymDateUtils.formatDisplayDate(_selectedPaymentDate)
-        : '';
+    updatedData['Payment_Date'] =
+        GymDateUtils.formatDisplayDate(_selectedPaymentDate);
 
     final updatedMember = widget.member.copyWith(
       rawData: updatedData,
       joiningDate: _selectedStartDate,
       membershipExpiryDate: _selectedExpiryDate,
       membershipFees: plan.fee,
-      clearPaymentDate: !_markAsPaid,
-      paymentDate: _markAsPaid ? _selectedPaymentDate : null,
+      paymentDate: _selectedPaymentDate,
+      planId: plan.id,
     );
 
-    final result = await ref
-        .read(memberListProvider.notifier)
-        .updateMember(updatedMember);
+    final result = await ref.read(memberListProvider.notifier).updateMember(
+          updatedMember,
+          recordHistory: true,
+          planName: plan.label,
+        );
 
     if (!mounted) return;
 
     result.when(
       success: (_) {
         ref.invalidate(membershipHistoryProvider(widget.member.id));
+        ref.invalidate(memberDetailProvider(widget.member.id));
+        ref.invalidate(sentMemberDueKeysProvider);
         Navigator.of(context).pop(true);
       },
       failure: (f) {
         setState(() => _isUpdating = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to renew membership: ${f.message}'),
-            backgroundColor: Colors.red,
+            content: Text(
+              'Failed to renew membership: ${f.message}',
+              style: const TextStyle(color: AppTheme.error),
+            ),
           ),
         );
       },
@@ -179,6 +247,11 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
         : (widget.member.id.length > 8
             ? widget.member.id.substring(0, 8)
             : widget.member.id);
+
+    final allPlans = ref.watch(plansProvider).valueOrNull ?? GymPlans.all;
+    final selectedPlan = _selectedPlanKey != null
+        ? GymPlans.byKey(_selectedPlanKey!, plans: allPlans)
+        : null;
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -194,11 +267,7 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
           ),
         ),
       ),
-      body: _isUpdating
-          ? const Center(
-              child: CircularProgressIndicator(color: AppTheme.primary),
-            )
-          : SingleChildScrollView(
+      body: SingleChildScrollView(
               padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -216,37 +285,46 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                     ),
                     child: Row(
                       children: [
-                        Container(
-                          width: 54.w,
-                          height: 54.w,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(4.w),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.1),
-                              width: 1,
+                        Hero(
+                          tag: 'member-avatar-${widget.member.id}',
+                          child: Container(
+                            width: 54.w,
+                            height: 54.w,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(4.w),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.1),
+                                width: 1,
+                              ),
                             ),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(3.w),
-                            child: widget.member.imageUrl != null
-                                ? CachedNetworkImage(
-                                    imageUrl: widget.member.imageUrl!,
-                                    fit: BoxFit.cover,
-                                    placeholder: (context, url) =>
-                                        _buildInitialsAvatar(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(3.w),
+                              child: widget.member.imageUrl != null
+                                  ? CachedNetworkImage(
+                                      imageUrl:
+                                          CloudinaryStorageService.optimizedUrl(
+                                        widget.member.imageUrl!,
+                                        width: 200,
+                                        height: 200,
+                                        cropFace: true,
+                                      ),
+                                      fit: BoxFit.cover,
+                                      placeholder: (context, url) =>
+                                          _buildInitialsAvatar(
+                                        widget.member.name,
+                                        false,
+                                      ),
+                                      errorWidget: (context, url, error) =>
+                                          _buildInitialsAvatar(
+                                        widget.member.name,
+                                        false,
+                                      ),
+                                    )
+                                  : _buildInitialsAvatar(
                                       widget.member.name,
                                       false,
                                     ),
-                                    errorWidget: (context, url, error) =>
-                                        _buildInitialsAvatar(
-                                      widget.member.name,
-                                      false,
-                                    ),
-                                  )
-                                : _buildInitialsAvatar(
-                                    widget.member.name,
-                                    false,
-                                  ),
+                            ),
                           ),
                         ),
                         SizedBox(width: 12.w),
@@ -288,9 +366,9 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                                       'EXPIRY: ${GymDateUtils.formatDisplayDate(widget.member.membershipExpiryDate!)}',
                                       style: GoogleFonts.jetBrainsMono(
                                         fontSize: 11.sp,
-                                        color: widget
-                                                .member.membershipExpiryDate!
-                                                .isBefore(DateTime.now())
+                                        color: (widget.member.daysUntilExpiry ??
+                                                    0) <
+                                                0
                                             ? AppTheme.error
                                             : AppTheme.primary,
                                       ),
@@ -318,61 +396,42 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                   SizedBox(height: 20.h),
                   _buildSectionTitle('DATES'),
                   SizedBox(height: 8.h),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _buildSectionTitle('MARK AS PAID'),
-                      Switch(
-                        value: _markAsPaid,
-                        onChanged: (val) {
-                          setState(() {
-                            _markAsPaid = val;
-                          });
-                        },
-                        activeThumbColor: AppTheme.primary,
-                        activeTrackColor: const Color(0xFF1E2600),
-                        inactiveThumbColor: AppTheme.mutedText,
-                        inactiveTrackColor: AppTheme.surfaceContainerLow,
-                      ),
-                    ],
+                  _buildDatePickerTile(
+                    'Start Date',
+                    _selectedStartDate,
+                    Icons.start,
+                    () => _selectDate(
+                      context,
+                      _selectedStartDate,
+                      (date) {
+                        setState(() {
+                          _selectedStartDate = date;
+                          _recalculateExpiry(notify: false);
+                        });
+                      },
+                    ),
                   ),
-                  SizedBox(height: 8.h),
-                  Row(
-                    children: [
-                      if (_markAsPaid) ...[
-                        Expanded(
-                          child: _buildDatePickerTile(
-                            'Payment Date',
-                            _selectedPaymentDate,
-                            Icons.payment_outlined,
-                            () => _selectDate(
-                              context,
-                              _selectedPaymentDate,
-                              (date) =>
-                                  setState(() => _selectedPaymentDate = date),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 10.w),
-                      ],
-                      Expanded(
-                        child: _buildDatePickerTile(
-                          'Start Date',
-                          _selectedStartDate,
-                          Icons.start,
-                          () => _selectDate(
-                            context,
-                            _selectedStartDate,
-                            (date) {
-                              setState(() {
-                                _selectedStartDate = date;
-                                _recalculateExpiry(notify: false);
-                              });
-                            },
-                          ),
-                        ),
-                      ),
-                    ],
+                  SizedBox(height: 10.h),
+                  _buildDatePickerTile(
+                    'Expiry Date',
+                    _selectedExpiryDate,
+                    Icons.event_available_outlined,
+                    () => _selectDate(
+                      context,
+                      _selectedExpiryDate,
+                      (date) => setState(() => _selectedExpiryDate = date),
+                    ),
+                  ),
+                  SizedBox(height: 10.h),
+                  _buildDatePickerTile(
+                    'Payment Date',
+                    _selectedPaymentDate,
+                    Icons.payment_outlined,
+                    () => _selectDate(
+                      context,
+                      _selectedPaymentDate,
+                      (date) => setState(() => _selectedPaymentDate = date),
+                    ),
                   ),
                   SizedBox(height: 24.h),
                   Container(
@@ -386,49 +445,138 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                       ),
                       borderRadius: BorderRadius.circular(8.w),
                     ),
-                    child: Column(
-                      children: [
-                        Text(
-                          'NEW EXPIRY DATE',
-                          style: TextStyle(
-                            fontSize: 11.sp,
-                            color: AppTheme.mutedText,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5,
-                          ),
+                    child: AnimatedSwitcher(
+                      duration: AppMotion.duration(context, AppMotion.medium),
+                      switchInCurve: AppMotion.standardCurve,
+                      switchOutCurve: AppMotion.standardCurve,
+                      child: Column(
+                        key: ValueKey(
+                          '${_selectedPlanKey}_${_selectedExpiryDate.toIso8601String()}',
                         ),
-                        SizedBox(height: 4.h),
-                        Text(
-                          GymDateUtils.formatDisplayDate(_selectedExpiryDate),
-                          style: GoogleFonts.anton(
-                            fontSize: 26.sp,
-                            color: AppTheme.primary,
-                            letterSpacing: 1,
+                        children: [
+                          Text(
+                            'NEW EXPIRY DATE',
+                            style: TextStyle(
+                              fontSize: 11.sp,
+                              color: AppTheme.mutedText,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.5,
+                            ),
                           ),
-                        ),
-                      ],
+                          SizedBox(height: 4.h),
+                          Text(
+                            GymDateUtils.formatDisplayDate(_selectedExpiryDate),
+                            style: GoogleFonts.anton(
+                              fontSize: 26.sp,
+                              color: AppTheme.primary,
+                              letterSpacing: 1,
+                            ),
+                          ),
+                          SizedBox(height: 10.h),
+                          Divider(
+                            color: AppTheme.primary.withValues(alpha: 0.15),
+                            height: 1,
+                          ),
+                          SizedBox(height: 10.h),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  selectedPlan?.label.toUpperCase() ??
+                                      'NO PLAN',
+                                  style: GoogleFonts.jetBrainsMono(
+                                    fontSize: 11.sp,
+                                    color: AppTheme.onSurface,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              SizedBox(width: 8.w),
+                              Text(
+                                selectedPlan != null
+                                    ? '₹${selectedPlan.fee.toInt()}'
+                                    : '₹0',
+                                style: GoogleFonts.anton(
+                                  fontSize: 15.sp,
+                                  color: AppTheme.primary,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                              SizedBox(width: 8.w),
+                              Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 8.w,
+                                  vertical: 3.h,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF1F3A22),
+                                  borderRadius: BorderRadius.circular(4.w),
+                                  border: Border.all(
+                                    color: AppTheme.primary
+                                        .withValues(alpha: 0.35),
+                                  ),
+                                ),
+                                child: Text(
+                                  'PAID',
+                                  style: GoogleFonts.jetBrainsMono(
+                                    fontSize: 10.sp,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppTheme.primary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   SizedBox(height: 30.h),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52.h,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primary,
-                        foregroundColor: AppTheme.onPrimary,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8.w),
+                  TactileScale(
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 52.h,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primary,
+                          foregroundColor: AppTheme.onPrimary,
+                          disabledBackgroundColor:
+                              AppTheme.primary.withValues(alpha: 0.7),
+                          disabledForegroundColor: AppTheme.onPrimary,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8.w),
+                          ),
+                          elevation: 0,
                         ),
-                        elevation: 0,
-                      ),
-                      onPressed: _confirmRenewal,
-                      child: Text(
-                        'CONFIRM RENEWAL',
-                        style: GoogleFonts.anton(
-                          fontSize: 16.sp,
-                          letterSpacing: 1,
-                        ),
+                        onPressed: _isUpdating ? null : _confirmRenewal,
+                        child: _isUpdating
+                            ? Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  ExpressiveLoader(
+                                    size: 20.w,
+                                    color: AppTheme.onPrimary,
+                                    semanticsLabel: 'Updating membership',
+                                  ),
+                                  SizedBox(width: 10.w),
+                                  Text(
+                                    'UPDATING...',
+                                    style: GoogleFonts.anton(
+                                      fontSize: 16.sp,
+                                      letterSpacing: 1,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : Text(
+                                'CONFIRM RENEWAL',
+                                style: GoogleFonts.anton(
+                                  fontSize: 16.sp,
+                                  letterSpacing: 1,
+                                ),
+                              ),
                       ),
                     ),
                   ),

@@ -38,7 +38,10 @@ class AuthController extends AsyncNotifier<void> {
   Future<bool> signInWithGoogle() async {
     state = const AsyncValue.loading();
     final nextState = await AsyncValue.guard(() async {
-      await _authService.signInWithGoogle();
+      final launched = await _authService.signInWithGoogle();
+      if (!launched) {
+        throw Exception('Could not launch Google sign-in');
+      }
     });
     state = nextState;
     return !nextState.hasError;

@@ -32,7 +32,6 @@ dependencies:
   cached_network_image: ^3.3.0
   connectivity_plus: ^5.0.2
   cupertino_icons: ^1.0.8
-  device_info_plus: ^9.1.1
   expressive_refresh: ^0.1.2
   flutter:
     sdk: flutter
@@ -40,14 +39,11 @@ dependencies:
   flutter_screenutil: ^5.9.3
   fluttertoast: ^8.2.12
   google_fonts: ^8.2.0
-  google_sign_in: ^6.1.5
   http: ^1.6.0
   image: ^4.0.0
   image_picker: ^1.2.1
   intl: ^0.20.2
   material3_expressive_loading_indicator: ^0.1.2
-  path_provider: ^2.1.2
-  permission_handler: ^11.3.0
   share_plus: ^12.0.1
   shared_preferences: ^2.2.2
   shimmer: ^3.0.0

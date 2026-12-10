@@ -5,6 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../core/config/app_theme.dart';
+import '../../../../core/storage/cloudinary_storage_service.dart';
 
 /// Circular avatar preview supporting either a local [File] or network URL,
 /// with a camera/gallery picker bottom sheet.
@@ -90,7 +91,12 @@ class AvatarPicker extends StatelessWidget {
     final url = imageUrl?.trim();
     if (url != null && url.isNotEmpty) {
       return CachedNetworkImage(
-        imageUrl: url,
+        imageUrl: CloudinaryStorageService.optimizedUrl(
+          url,
+          width: 300,
+          height: 300,
+          cropFace: true,
+        ),
         fit: BoxFit.cover,
         placeholder: (context, url) => _buildInitials(),
         errorWidget: (context, url, error) => _buildInitials(),
@@ -173,6 +179,7 @@ class AvatarPicker extends StatelessWidget {
       source: source,
       imageQuality: 80,
       maxWidth: 800,
+      maxHeight: 800,
     );
     if (picked != null) {
       onImagePicked(File(picked.path));

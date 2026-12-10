@@ -18,7 +18,7 @@ void main() {
     test('parses ISO-8601 date and datetime strings', () {
       expect(GymDateUtils.parseDate('2026-03-05'), DateTime(2026, 3, 5));
       final parsed = GymDateUtils.parseDate('2026-03-05T14:30:00.000Z');
-      expect(parsed, DateTime.utc(2026, 3, 5, 14, 30));
+      expect(parsed, DateTime.utc(2026, 3, 5, 14, 30).toLocal());
     });
 
     test('parses d-M-yyyy and d/M/yyyy formats', () {
@@ -34,6 +34,13 @@ void main() {
 
     test('parses yyyy-M-d with single-digit month or day', () {
       expect(GymDateUtils.parseDate('2026-3-5'), DateTime(2026, 3, 5));
+    });
+
+    test('returns null for invalid calendar dates instead of overflowing', () {
+      expect(GymDateUtils.parseDate('31-02-2026'), isNull);
+      expect(GymDateUtils.parseDate('31/04/2026'), isNull);
+      expect(GymDateUtils.parseDate('29-02-2025'), isNull);
+      expect(GymDateUtils.parseDate('29-02-2024'), DateTime(2024, 2, 29));
     });
 
     test('parses Excel serial numbers (days since 1899-12-30)', () {

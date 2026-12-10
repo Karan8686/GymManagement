@@ -6,12 +6,15 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/config/app_motion.dart';
 import '../../../../core/config/app_theme.dart';
 import '../../../../core/config/gym_plans.dart';
-import '../../../../core/supabase/supabase_storage_service.dart';
+import '../../../../core/storage/cloudinary_storage_service.dart';
 import '../../../../core/utils/date_utils.dart';
+import '../../../../core/utils/error_message_utils.dart';
 import '../../../../utils/logger.dart';
 import '../../domain/member.dart';
+import '../../../plans/presentation/providers/plan_providers.dart';
 import '../providers/member_providers.dart';
 import '../widgets/avatar_picker.dart';
 import '../widgets/plan_selector.dart';
@@ -43,17 +46,53 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
   bool _initialized = false;
   bool _isSaving = false;
   String? _planError;
+  late final ValueNotifier<bool> _hasChangesNotifier;
+
+  String _initialSrNo = '';
+  String _initialName = '';
+  String _initialPhone = '';
+  String _initialStartDate = '';
+  String _initialMonths = '';
+  String _initialDueDate = '';
+  String _initialPaymentDate = '';
+  String? _initialPlanKey;
+  String? _initialImageUrl;
+
+  bool get _hasChanges {
+    if (widget.memberId == null) return true;
+    return _srNoController.text != _initialSrNo ||
+        _nameController.text != _initialName ||
+        _phoneController.text != _initialPhone ||
+        _startDateController.text != _initialStartDate ||
+        _monthsController.text != _initialMonths ||
+        _dueDateController.text != _initialDueDate ||
+        _paymentDateController.text != _initialPaymentDate ||
+        _selectedPlanKey != _initialPlanKey ||
+        _profileImage != null ||
+        _existingImageUrl != _initialImageUrl;
+  }
+
+  void _onFormFieldChanged() {
+    if (_initialized && widget.memberId != null && mounted) {
+      _hasChangesNotifier.value = _hasChanges;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    _srNoController = TextEditingController();
-    _nameController = TextEditingController();
-    _phoneController = TextEditingController();
-    _startDateController = TextEditingController();
-    _monthsController = TextEditingController();
-    _dueDateController = TextEditingController();
-    _paymentDateController = TextEditingController();
+    _hasChangesNotifier = ValueNotifier<bool>(widget.memberId == null);
+    _srNoController = TextEditingController()..addListener(_onFormFieldChanged);
+    _nameController = TextEditingController()..addListener(_onFormFieldChanged);
+    _phoneController = TextEditingController()..addListener(_onFormFieldChanged);
+    _startDateController = TextEditingController()
+      ..addListener(_onFormFieldChanged);
+    _monthsController = TextEditingController()
+      ..addListener(_onFormFieldChanged);
+    _dueDateController = TextEditingController()
+      ..addListener(_onFormFieldChanged);
+    _paymentDateController = TextEditingController()
+      ..addListener(_onFormFieldChanged);
   }
 
   @override
@@ -80,34 +119,46 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
           _dueDateController.text =
               GymDateUtils.formatDisplayDate(member.membershipExpiryDate!);
         }
-        if (member.paymentDate != null) {
-          _paymentDateController.text =
-              GymDateUtils.formatDisplayDate(member.paymentDate!);
-        }
-
-        _selectedPlanKey = GymPlans.resolvePlanKey(
-          member.rawData,
-          member.membershipFees,
+        _paymentDateController.text = GymDateUtils.formatDisplayDate(
+          member.paymentDate ?? DateTime.now(),
         );
+
+        final allPlans = ref.read(plansProvider).valueOrNull ?? GymPlans.all;
+        final resolvedById = GymPlans.byId(member.planId, plans: allPlans);
+        _selectedPlanKey = resolvedById?.key ??
+            GymPlans.resolvePlanKey(
+              member.rawData,
+              member.membershipFees,
+              plans: allPlans,
+            );
 
         final rawMonths = member.rawData['Months']?.toString().trim() ?? '';
         if (rawMonths.isNotEmpty) {
           _monthsController.text = rawMonths;
+        } else if (resolvedById != null) {
+          _monthsController.text = resolvedById.months.toString();
         } else if (_selectedPlanKey != null) {
-          final plan = GymPlans.byKey(_selectedPlanKey!);
+          final plan = GymPlans.byKey(_selectedPlanKey!, plans: allPlans);
           if (plan != null) {
             _monthsController.text = plan.months.toString();
           }
         }
-
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _updateExpiryDateFromMonths();
-        });
       }
+
+      _initialSrNo = _srNoController.text;
+      _initialName = _nameController.text;
+      _initialPhone = _phoneController.text;
+      _initialStartDate = _startDateController.text;
+      _initialMonths = _monthsController.text;
+      _initialDueDate = _dueDateController.text;
+      _initialPaymentDate = _paymentDateController.text;
+      _initialPlanKey = _selectedPlanKey;
+      _initialImageUrl = _existingImageUrl;
     } else {
       _srNoController.text = _getNextSerialNumber(members).toString();
-      _startDateController.text =
-          GymDateUtils.formatDisplayDate(DateTime.now());
+      final todayStr = GymDateUtils.formatDisplayDate(DateTime.now());
+      _startDateController.text = todayStr;
+      _paymentDateController.text = todayStr;
     }
   }
 
@@ -124,6 +175,7 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
 
   @override
   void dispose() {
+    _hasChangesNotifier.dispose();
     _srNoController.dispose();
     _nameController.dispose();
     _phoneController.dispose();
@@ -140,7 +192,7 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
     if (startStr.isEmpty || monthsStr.isEmpty) return;
 
     final months = int.tryParse(monthsStr);
-    if (months == null || months <= 0 || months > 12) return;
+    if (months == null || months <= 0) return;
 
     final startDate = GymDateUtils.parseDate(startStr);
     if (startDate == null) return;
@@ -159,13 +211,20 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
     TextEditingController controller, {
     bool isStartDate = false,
   }) async {
-    final initial =
+    final firstDate = DateTime(1900);
+    final lastDate = DateTime.now().add(const Duration(days: 365 * 5));
+    var initial =
         GymDateUtils.parseDate(controller.text.trim()) ?? DateTime.now();
+    if (initial.isBefore(firstDate)) {
+      initial = firstDate;
+    } else if (initial.isAfter(lastDate)) {
+      initial = lastDate;
+    }
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
-      firstDate: DateTime(1900),
-      lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+      firstDate: firstDate,
+      lastDate: lastDate,
       builder: (context, child) => Theme(
         data: Theme.of(context).copyWith(
           colorScheme: const ColorScheme.dark(
@@ -232,13 +291,21 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Center(
-                      child: AvatarPicker(
-                        imageUrl: _existingImageUrl,
-                        imageFile: _profileImage,
-                        initials: _computeInitials(_nameController.text),
-                        enabled: !_isSaving,
-                        onImagePicked: (file) {
-                          setState(() => _profileImage = file);
+                      child: ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _nameController,
+                        builder: (context, nameValue, _) {
+                          return AvatarPicker(
+                            imageUrl: _existingImageUrl,
+                            imageFile: _profileImage,
+                            initials: _computeInitials(nameValue.text),
+                            enabled: !_isSaving,
+                            onImagePicked: (file) {
+                              setState(() {
+                                _profileImage = file;
+                                _hasChangesNotifier.value = _hasChanges;
+                              });
+                            },
+                          );
                         },
                       ),
                     ),
@@ -247,7 +314,7 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
                     SizedBox(height: 16.h),
                     _buildTextField(
                       controller: _srNoController,
-                      label: 'Sr_No',
+                      label: 'Serial No.',
                       hint: 'Auto-generated',
                       icon: Icons.tag,
                       readOnly: true,
@@ -258,7 +325,6 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
                       hint: 'Enter member name',
                       icon: Icons.person_outline,
                       isRequired: true,
-                      onChanged: (_) => setState(() {}),
                       validator: (v) {
                         if (v == null || v.trim().isEmpty) {
                           return 'Name is required';
@@ -268,10 +334,19 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
                     ),
                     _buildTextField(
                       controller: _phoneController,
-                      label: 'Phone_No',
+                      label: 'Phone Number',
                       hint: 'Enter phone number',
                       icon: Icons.phone_outlined,
+                      isRequired: true,
                       keyboardType: TextInputType.phone,
+                      validator: (v) {
+                        final digits =
+                            (v ?? '').replaceAll(RegExp(r'[^\d]'), '');
+                        if (digits.length < 10 || digits.length > 15) {
+                          return 'Enter a valid 10–15 digit phone number';
+                        }
+                        return null;
+                      },
                     ),
                     SizedBox(height: 4.h),
                     Text(
@@ -292,6 +367,7 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
                           _planError = null;
                           _monthsController.text = months.toString();
                         });
+                        _hasChangesNotifier.value = _hasChanges;
                         _updateExpiryDateFromMonths();
                       },
                     ),
@@ -308,7 +384,7 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
                     SizedBox(height: 12.h),
                     _buildDateField(
                       controller: _startDateController,
-                      label: 'Start_Date',
+                      label: 'Start Date',
                       onTap: () => _selectDate(
                         _startDateController,
                         isStartDate: true,
@@ -317,28 +393,30 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
                     _buildTextField(
                       controller: _monthsController,
                       label: 'Months',
-                      hint: 'Enter months (max 12)',
+                      hint: 'Enter months',
                       icon: Icons.calendar_month,
                       keyboardType: TextInputType.number,
                       onChanged: (_) => _updateExpiryDateFromMonths(),
                       validator: (v) {
-                        if (v != null && v.trim().isNotEmpty) {
-                          final num = int.tryParse(v.trim());
-                          if (num == null || num <= 0 || num > 12) {
-                            return 'Months must be between 1 and 12';
-                          }
+                        final text = v?.trim() ?? '';
+                        if (text.isEmpty) {
+                          return 'Months is required';
+                        }
+                        final num = int.tryParse(text);
+                        if (num == null || num < 1 || num > 120) {
+                          return 'Enter months between 1 and 120';
                         }
                         return null;
                       },
                     ),
                     _buildDateField(
                       controller: _dueDateController,
-                      label: 'Due_Date',
+                      label: 'Due Date',
                       onTap: () => _selectDate(_dueDateController),
                     ),
                     _buildDateField(
                       controller: _paymentDateController,
-                      label: 'Payment_Date',
+                      label: 'Payment Date',
                       onTap: () => _selectDate(_paymentDateController),
                     ),
                   ],
@@ -471,52 +549,61 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
     required TextEditingController controller,
     required String label,
     required VoidCallback onTap,
+    VoidCallback? onClear,
   }) {
     return Padding(
       padding: EdgeInsets.only(bottom: 8.h),
-      child: GestureDetector(
+      child: TextFormField(
+        controller: controller,
+        readOnly: true,
         onTap: onTap,
-        child: AbsorbPointer(
-          child: TextFormField(
-            controller: controller,
-            style: GoogleFonts.jetBrainsMono(
-              fontSize: 12.sp,
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-            ),
-            decoration: InputDecoration(
-              labelText: label,
-              labelStyle: GoogleFonts.jetBrainsMono(
-                fontSize: 13.sp,
-                color: AppTheme.mutedText,
-                fontWeight: FontWeight.bold,
-              ),
-              hintText: 'Select date',
-              hintStyle: TextStyle(
-                fontSize: 11.sp,
-                color: AppTheme.mutedText.withValues(alpha: 0.5),
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(6.w),
-                borderSide: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.04),
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(6.w),
-                borderSide: const BorderSide(color: AppTheme.primary),
-              ),
-              filled: true,
-              fillColor: AppTheme.surfaceContainerLow,
-              prefixIcon: Icon(
-                Icons.calendar_today_outlined,
-                size: 18.w,
-                color: AppTheme.mutedText,
-              ),
-              contentPadding:
-                  EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+        style: GoogleFonts.jetBrainsMono(
+          fontSize: 12.sp,
+          color: Colors.white,
+          fontWeight: FontWeight.bold,
+        ),
+        decoration: InputDecoration(
+          labelText: label,
+          labelStyle: GoogleFonts.jetBrainsMono(
+            fontSize: 13.sp,
+            color: AppTheme.mutedText,
+            fontWeight: FontWeight.bold,
+          ),
+          hintText: 'Select date',
+          hintStyle: TextStyle(
+            fontSize: 11.sp,
+            color: AppTheme.mutedText.withValues(alpha: 0.5),
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(6.w),
+            borderSide: BorderSide(
+              color: Colors.white.withValues(alpha: 0.04),
             ),
           ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(6.w),
+            borderSide: const BorderSide(color: AppTheme.primary),
+          ),
+          filled: true,
+          fillColor: AppTheme.surfaceContainerLow,
+          prefixIcon: Icon(
+            Icons.calendar_today_outlined,
+            size: 18.w,
+            color: AppTheme.mutedText,
+          ),
+          suffixIcon: onClear != null
+              ? IconButton(
+                  icon: Icon(
+                    Icons.close,
+                    size: 18.w,
+                    color: AppTheme.mutedText,
+                  ),
+                  tooltip: 'Clear $label',
+                  onPressed: onClear,
+                )
+              : null,
+          contentPadding:
+              EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
         ),
       ),
     );
@@ -556,25 +643,59 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
             ),
             SizedBox(width: 8.w),
             Expanded(
-              child: ElevatedButton(
-                onPressed: _isSaving ? null : _saveMember,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor:
-                      _isSaving ? Colors.grey[800] : AppTheme.primary,
-                  foregroundColor: AppTheme.onPrimary,
-                  padding: EdgeInsets.symmetric(vertical: 12.h),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6.w),
-                  ),
-                  elevation: 0,
-                ),
-                child: Text(
-                  _isSaving ? 'SAVING...' : (isEdit ? 'UPDATE' : 'SAVE'),
-                  style: GoogleFonts.anton(
-                    fontSize: 14.sp,
-                    letterSpacing: 0.5,
-                  ),
-                ),
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _hasChangesNotifier,
+                builder: (context, hasChanges, _) {
+                  final canSubmit = !_isSaving && (!isEdit || hasChanges);
+                  return TactileScale(
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: canSubmit ? _saveMember : null,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: canSubmit
+                              ? AppTheme.primary
+                              : Colors.grey[800],
+                          foregroundColor: AppTheme.onPrimary,
+                          disabledBackgroundColor:
+                              AppTheme.surfaceContainerHighest,
+                          disabledForegroundColor: AppTheme.mutedText,
+                          padding: EdgeInsets.symmetric(vertical: 12.h),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6.w),
+                          ),
+                          elevation: 0,
+                        ),
+                        child: _isSaving
+                            ? Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  ExpressiveLoader(
+                                    size: 16.w,
+                                    color: AppTheme.primary,
+                                    semanticsLabel: 'Saving member',
+                                  ),
+                                  SizedBox(width: 8.w),
+                                  Text(
+                                    'SAVING...',
+                                    style: GoogleFonts.anton(
+                                      fontSize: 14.sp,
+                                      letterSpacing: 0.5,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : Text(
+                                isEdit ? 'UPDATE' : 'SAVE',
+                                style: GoogleFonts.anton(
+                                  fontSize: 14.sp,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ],
@@ -594,25 +715,32 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
     setState(() => _isSaving = true);
 
     String? newImageUrl;
-    final storageService = SupabaseStorageService();
+    final oldImageUrl = _existingImageUrl;
+    final storage = ref.read(cloudinaryStorageServiceProvider);
+    final isEdit = widget.memberId != null;
+    final targetMemberId =
+        widget.memberId ?? CloudinaryStorageService.generateMemberId();
 
     try {
       if (_profileImage != null) {
-        final uploadId = widget.memberId ??
-            DateTime.now().millisecondsSinceEpoch.toString();
         newImageUrl =
-            await storageService.uploadMemberImage(_profileImage!, uploadId);
-        if (_existingImageUrl != null &&
-            _existingImageUrl!.contains('supabase')) {
-          await storageService.deleteImageByUrl(_existingImageUrl!);
+            await storage.uploadMemberImage(_profileImage!, targetMemberId);
+        if (newImageUrl == null || newImageUrl.isEmpty) {
+          throw Exception('Failed to upload member image');
         }
       } else {
         newImageUrl = _existingImageUrl;
       }
 
-      final plan = GymPlans.byKey(_selectedPlanKey!)!;
+      final allPlans = ref.read(plansProvider).valueOrNull ?? GymPlans.all;
+      final plan = GymPlans.byKey(_selectedPlanKey!, plans: allPlans) ??
+          GymPlans.byKey(_selectedPlanKey!);
+      if (plan == null) {
+        throw Exception('Selected plan is no longer available');
+      }
       final existingMember = widget.memberId != null
-          ? ref.read(memberByIdProvider(widget.memberId!))
+          ? (ref.read(memberDetailProvider(widget.memberId!)).valueOrNull ??
+              ref.read(memberByIdProvider(widget.memberId!)))
           : null;
 
       if (widget.memberId != null && existingMember == null) {
@@ -622,26 +750,31 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
       final rawData = Map<String, dynamic>.from(
         existingMember?.rawData ?? const <String, dynamic>{},
       );
+      for (final p in allPlans) {
+        rawData[p.key] = '';
+      }
       for (final key in GymPlans.keys) {
         rawData[key] = '';
       }
-      rawData[_selectedPlanKey!] = plan.fee.toInt().toString();
+      rawData[_selectedPlanKey!] = plan.fee == plan.fee.roundToDouble()
+          ? plan.fee.toInt().toString()
+          : plan.fee.toString();
       rawData['Sr_No'] = _srNoController.text.trim();
       rawData['Name'] = _nameController.text.trim();
       rawData['Phone_No'] = _phoneController.text.trim();
       rawData['Start_Date'] = _startDateController.text.trim();
       rawData['Months'] = _monthsController.text.trim();
       rawData['Due_Date'] = _dueDateController.text.trim();
-      rawData['Payment_Date'] = _paymentDateController.text.trim();
-      rawData['Image'] = newImageUrl ?? '';
-
       final startDate = GymDateUtils.parseDate(_startDateController.text.trim());
       final dueDate = GymDateUtils.parseDate(_dueDateController.text.trim());
       final paymentDate =
-          GymDateUtils.parseDate(_paymentDateController.text.trim());
+          GymDateUtils.parseDate(_paymentDateController.text.trim()) ??
+              DateTime.now();
+      rawData['Payment_Date'] = GymDateUtils.formatDisplayDate(paymentDate);
+      rawData['Image'] = newImageUrl ?? '';
 
       final member = Member(
-        id: existingMember?.id ?? '',
+        id: existingMember?.id ?? targetMemberId,
         srNo: _srNoController.text.trim().isNotEmpty
             ? _srNoController.text.trim()
             : (existingMember?.srNo ?? ''),
@@ -653,39 +786,49 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
         membershipExpiryDate: dueDate,
         paymentDate: paymentDate,
         imageUrl: newImageUrl?.isNotEmpty == true ? newImageUrl : null,
+        planId: plan.id,
         rawData: rawData,
       );
 
       final notifier = ref.read(memberListProvider.notifier);
-      final result = widget.memberId != null
-          ? await notifier.updateMember(member)
-          : await notifier.addMember(member);
+      final result = isEdit
+          ? await notifier.updateMember(member, planName: plan.label)
+          : await notifier.addMember(member, planName: plan.label);
 
-      result.when(
-        success: (_) {
+      await result.when(
+        success: (_) async {
+          if (isEdit) {
+            ref.invalidate(membershipHistoryProvider(member.id));
+            ref.invalidate(memberDetailProvider(member.id));
+          }
+          if (oldImageUrl != null &&
+              oldImageUrl != newImageUrl &&
+              oldImageUrl.contains('cloudinary.com')) {
+            await storage.deleteImageByUrl(oldImageUrl);
+          }
           if (mounted) {
-            _showSuccessToast(widget.memberId != null);
+            _showSuccessToast(isEdit);
             Navigator.pop(context);
           }
         },
         failure: (f) => throw Exception(f.message),
       );
     } catch (e) {
-      Logger.e('SaveMember', 'Error saving member', e);
       if (mounted) {
         setState(() => _isSaving = false);
-        _showErrorToast(e.toString());
+        _showErrorToast(friendlyErrorMessage(e, tag: 'SaveMember'));
       }
-
+      final uploadedUrl = newImageUrl;
       if (_profileImage != null &&
-          newImageUrl != null &&
-          newImageUrl.contains('supabase')) {
+          uploadedUrl != null &&
+          uploadedUrl.contains('cloudinary.com')) {
         try {
-          await storageService.deleteImageByUrl(newImageUrl);
-        } catch (cleanupError) {
+          await storage.deleteImageByUrl(uploadedUrl);
+        } catch (cleanupErr) {
           Logger.w(
             'SaveMember',
-            'Failed to rollback uploaded image: $cleanupError',
+            'Failed to clean up orphaned image',
+            cleanupErr,
           );
         }
       }

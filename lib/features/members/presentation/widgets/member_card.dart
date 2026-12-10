@@ -1,20 +1,26 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/config/app_motion.dart';
 import '../../../../core/config/app_theme.dart';
-import '../../../../core/utils/sharing_utils.dart';
+import '../../../../core/config/gym_plans.dart';
+import '../../../../core/storage/cloudinary_storage_service.dart';
+import '../../../whatsapp/presentation/whatsapp_sharing_service.dart';
 import '../../domain/member.dart';
 import 'status_badge.dart';
 
 /// Card displaying a gym [Member]'s avatar, serial number, name, contact,
 /// active plan badge, [StatusBadge], days remaining/expired, and optional
 /// WhatsApp reminder quick action.
-class MemberCard extends StatelessWidget {
+class MemberCard extends ConsumerWidget {
   final Member member;
   final VoidCallback? onTap;
   final VoidCallback? onWhatsAppTap;
   final bool showWhatsAppAction;
+  final bool enableHero;
+  final List<GymPlan>? plans;
 
   const MemberCard({
     super.key,
@@ -22,19 +28,21 @@ class MemberCard extends StatelessWidget {
     this.onTap,
     this.onWhatsAppTap,
     this.showWhatsAppAction = false,
+    this.enableHero = false,
+    this.plans,
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final status = member.status;
     final isExpiredOrInactive =
         status == MemberStatus.expired || status == MemberStatus.inactive;
-    final planName = member.activePlanName;
+    final planName = member.activePlanNameFor(plans ?? GymPlans.all);
     final daysText = _daysRemainingText();
     final daysColor = _daysColor(status);
     final showWhatsApp = showWhatsAppAction || onWhatsAppTap != null;
 
-    return Material(
+    final card = Material(
       color: AppTheme.surfaceContainer,
       borderRadius: BorderRadius.circular(8.w),
       child: InkWell(
@@ -175,10 +183,12 @@ class MemberCard extends StatelessWidget {
                 ),
               ),
               if (showWhatsApp) ...[
-                SizedBox(width: 8.w),
+                SizedBox(width: 4.w),
                 _WhatsAppButton(
                   onTap: onWhatsAppTap ??
-                      () => SharingUtils.sendWhatsApp(context, member),
+                      () => ref
+                          .read(whatsAppSharingServiceProvider)
+                          .sendWhatsApp(context, member),
                 ),
               ],
             ],
@@ -186,13 +196,22 @@ class MemberCard extends StatelessWidget {
         ),
       ),
     );
+
+    if (onTap != null) {
+      return TactileScale(
+        pressedScale: 0.985,
+        child: card,
+      );
+    }
+
+    return card;
   }
 
   Widget _buildAvatar(bool isExpiredOrInactive) {
     final imageUrl = member.imageUrl;
     final cacheId = member.srNo.isNotEmpty ? member.srNo : member.id;
 
-    return Container(
+    final avatar = Container(
       width: 48.w,
       height: 48.w,
       decoration: BoxDecoration(
@@ -206,8 +225,13 @@ class MemberCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(5.w),
         child: imageUrl != null && imageUrl.isNotEmpty
             ? CachedNetworkImage(
-                imageUrl: imageUrl,
-                cacheKey: 'member_${cacheId}_thumb',
+                imageUrl: CloudinaryStorageService.optimizedUrl(
+                  imageUrl,
+                  width: 200,
+                  height: 200,
+                  cropFace: true,
+                ),
+                cacheKey: 'member_${cacheId}_thumb_${imageUrl.hashCode}',
                 maxWidthDiskCache: 200,
                 maxHeightDiskCache: 200,
                 memCacheWidth: 200,
@@ -222,6 +246,15 @@ class MemberCard extends StatelessWidget {
             : _InitialsAvatar(name: member.name, isMuted: isExpiredOrInactive),
       ),
     );
+
+    if (enableHero) {
+      return Hero(
+        tag: 'member-avatar-${member.id}',
+        child: avatar,
+      );
+    }
+
+    return avatar;
   }
 
   String _daysRemainingText() {
@@ -291,25 +324,31 @@ class _WhatsAppButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppTheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(8.w),
+      color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8.w),
-        child: Container(
-          width: 34.w,
-          height: 34.w,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8.w),
-            border: Border.all(
-              color: AppTheme.primary.withValues(alpha: 0.25),
-              width: 1,
+        borderRadius: BorderRadius.circular(12.w),
+        child: SizedBox(
+          width: 48.w,
+          height: 48.w,
+          child: Center(
+            child: Container(
+              width: 34.w,
+              height: 34.w,
+              decoration: BoxDecoration(
+                color: AppTheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(8.w),
+                border: Border.all(
+                  color: AppTheme.primary.withValues(alpha: 0.25),
+                  width: 1,
+                ),
+              ),
+              child: Icon(
+                Icons.chat_bubble_outline_rounded,
+                size: 16.w,
+                color: AppTheme.primary,
+              ),
             ),
-          ),
-          child: Icon(
-            Icons.chat_bubble_outline_rounded,
-            size: 16.w,
-            color: AppTheme.primary,
           ),
         ),
       ),

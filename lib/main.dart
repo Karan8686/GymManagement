@@ -9,6 +9,7 @@ import 'services/network_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  Env.validate();
 
   await Supabase.initialize(
     url: Env.supabaseUrl,
@@ -39,8 +40,12 @@ class LionsGymApp extends StatelessWidget {
       theme: AppTheme.darkTheme,
       builder: (context, child) {
         ScreenUtil.ensureScreenSize();
+        final textScaler = MediaQuery.textScalerOf(context).clamp(
+          minScaleFactor: 0.85,
+          maxScaleFactor: 1.35,
+        );
         return MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
+          data: MediaQuery.of(context).copyWith(textScaler: textScaler),
           child: child!,
         );
       },

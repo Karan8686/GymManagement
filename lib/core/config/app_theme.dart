@@ -83,8 +83,11 @@ abstract final class AppTheme {
       cardTheme: CardThemeData(
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8.w),
-          side: const BorderSide(color: Colors.white10, width: 1),
+          borderRadius: BorderRadius.circular(12.w),
+          side: BorderSide(
+            color: Colors.white.withValues(alpha: 0.08),
+            width: 1,
+          ),
         ),
         color: surfaceContainer,
       ),
@@ -132,6 +135,17 @@ abstract final class AppTheme {
         elevation: 4,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8.w),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: surfaceContainerHighest,
+        contentTextStyle: GoogleFonts.inter(
+          fontSize: 13.sp,
+          color: onSurface,
+        ),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12.w),
         ),
       ),
     );
