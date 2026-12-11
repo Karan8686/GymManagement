@@ -60,16 +60,16 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
 
   bool get _hasChanges {
     if (widget.memberId == null) return true;
-    return _srNoController.text != _initialSrNo ||
-        _nameController.text != _initialName ||
-        _phoneController.text != _initialPhone ||
-        _startDateController.text != _initialStartDate ||
-        _monthsController.text != _initialMonths ||
-        _dueDateController.text != _initialDueDate ||
-        _paymentDateController.text != _initialPaymentDate ||
+    return _srNoController.text.trim() != _initialSrNo ||
+        _nameController.text.trim() != _initialName ||
+        _phoneController.text.trim() != _initialPhone ||
+        _startDateController.text.trim() != _initialStartDate ||
+        _monthsController.text.trim() != _initialMonths ||
+        _dueDateController.text.trim() != _initialDueDate ||
+        _paymentDateController.text.trim() != _initialPaymentDate ||
         _selectedPlanKey != _initialPlanKey ||
         _profileImage != null ||
-        _existingImageUrl != _initialImageUrl;
+        (_existingImageUrl ?? '').trim() != (_initialImageUrl ?? '').trim();
   }
 
   void _onFormFieldChanged() {
@@ -156,15 +156,15 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
       }
     }
 
-    _initialSrNo = _srNoController.text;
-    _initialName = _nameController.text;
-    _initialPhone = _phoneController.text;
-    _initialStartDate = _startDateController.text;
-    _initialMonths = _monthsController.text;
-    _initialDueDate = _dueDateController.text;
-    _initialPaymentDate = _paymentDateController.text;
+    _initialSrNo = _srNoController.text.trim();
+    _initialName = _nameController.text.trim();
+    _initialPhone = _phoneController.text.trim();
+    _initialStartDate = _startDateController.text.trim();
+    _initialMonths = _monthsController.text.trim();
+    _initialDueDate = _dueDateController.text.trim();
+    _initialPaymentDate = _paymentDateController.text.trim();
     _initialPlanKey = _selectedPlanKey;
-    _initialImageUrl = _existingImageUrl;
+    _initialImageUrl = _existingImageUrl?.trim();
     _hasChangesNotifier.value = _hasChanges;
   }
 
@@ -779,7 +779,7 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
   }
 
   Future<void> _saveMember() async {
-    if (widget.memberId != null && !_initialized) return;
+    if (widget.memberId != null && (!_initialized || !_hasChanges)) return;
     final formValid = _formKey.currentState?.validate() ?? false;
     if (_selectedPlanKey == null) {
       setState(() => _planError = 'Please select a membership plan');
