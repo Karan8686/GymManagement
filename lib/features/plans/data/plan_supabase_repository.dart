@@ -13,7 +13,7 @@ class PlanSupabaseRepository {
   PlanSupabaseRepository(this._client);
 
   /// Fetches all plans ordered by `sort_order` then `label`.
-  /// Falls back to [GymPlans.all] if the table is empty or unavailable.
+  /// Returns [Result.failure] if the query fails.
   Future<Result<List<GymPlan>>> fetchAllPlans() async {
     try {
       Logger.d('PlanRepo', 'Fetching all plans from $_tableName');
@@ -89,6 +89,12 @@ class PlanSupabaseRepository {
 
   /// Updates an existing membership plan in Supabase.
   Future<Result<GymPlan>> updatePlan(GymPlan plan) async {
+    final planId = plan.id?.trim();
+    if (planId == null || planId.isEmpty) {
+      return const Result.failure(
+        Failure(message: 'Cannot update plan with empty ID'),
+      );
+    }
     final validationError = _validatePlan(plan);
     if (validationError != null) {
       return Result.failure(Failure(message: validationError));
@@ -96,12 +102,15 @@ class PlanSupabaseRepository {
     try {
       final payload = plan.toSupabase()
         ..remove('id')
+        ..remove('key')
         ..['updated_at'] = DateTime.now().toUtc().toIso8601String();
 
-      final query = _client.from(_tableName).update(payload);
-      final response = (plan.id != null && plan.id!.isNotEmpty)
-          ? await query.eq('id', plan.id!).select().single()
-          : await query.eq('key', plan.key).select().single();
+      final response = await _client
+          .from(_tableName)
+          .update(payload)
+          .eq('id', planId)
+          .select()
+          .single();
 
       final updated = GymPlan.fromSupabase(Map<String, dynamic>.from(response));
       await AuditService.log('UPDATE_PLAN', 'Updated plan ${updated.key}');

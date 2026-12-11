@@ -1,7 +1,10 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
+// Fallback '*' is used only when ALLOWED_ORIGIN is not configured; set ALLOWED_ORIGIN in production.
+const allowedOrigin = Deno.env.get('ALLOWED_ORIGIN')?.trim() || '*';
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Origin': allowedOrigin,
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
@@ -20,38 +23,72 @@ async function sha1Hex(input: string): Promise<string> {
     .join('');
 }
 
-function extractPublicId(imageUrl: string): string | null {
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MEMBER_FOLDER_PREFIX = 'lions_gym/members/';
+
+function extractPublicId(
+  imageUrl: string,
+  expectedCloudName: string,
+): string | null {
   let url: URL;
   try {
     url = new URL(imageUrl.trim());
   } catch {
     return null;
   }
-  const host = url.hostname.toLowerCase();
-  if (host !== 'cloudinary.com' && !host.endsWith('.cloudinary.com')) {
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
     return null;
   }
-  const marker = '/image/upload/';
-  const idx = url.pathname.indexOf(marker);
-  if (idx === -1) return null;
+  if (url.hostname.toLowerCase() !== 'res.cloudinary.com') {
+    return null;
+  }
+  const uploadPrefix = `/${expectedCloudName}/image/upload/`;
+  if (!url.pathname.startsWith(uploadPrefix)) {
+    return null;
+  }
 
-  let rest = url.pathname.slice(idx + marker.length);
-  // Strip optional version segment (e.g., v1700000000/) or leading transforms before v\d+/
+  let rest = url.pathname.slice(uploadPrefix.length);
+  // Strip optional leading transforms and version segment (e.g., v1700000000/)
   const versionMatch = rest.match(/(?:^|\/)v\d+\/(.+)$/);
   if (versionMatch) {
     rest = versionMatch[1];
+  } else if (!rest.startsWith(MEMBER_FOLDER_PREFIX)) {
+    // Handle transformed URLs without a version segment (e.g., c_fill,w_200/lions_gym/members/...)
+    const folderIdx = rest.indexOf(`/${MEMBER_FOLDER_PREFIX}`);
+    if (folderIdx !== -1) {
+      rest = rest.slice(folderIdx + 1);
+    }
   }
   // Strip file extension
   const dotIdx = rest.lastIndexOf('.');
   if (dotIdx !== -1) {
     rest = rest.slice(0, dotIdx);
   }
-  return rest.length > 0 ? decodeURIComponent(rest) : null;
+  if (!rest) return null;
+
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(rest);
+  } catch {
+    return null;
+  }
+  if (
+    !decoded.startsWith(MEMBER_FOLDER_PREFIX) ||
+    decoded.includes('..') ||
+    decoded.length <= MEMBER_FOLDER_PREFIX.length
+  ) {
+    return null;
+  }
+  return decoded;
 }
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
+  }
+  if (req.method !== 'POST') {
+    return jsonResponse({ error: 'Method Not Allowed' }, 405);
   }
 
   try {
@@ -81,20 +118,30 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'Cloudinary secrets not configured' }, 500);
     }
 
-    const body = await req.json();
-    const action = body?.action;
+    let body: Record<string, unknown>;
+    try {
+      const parsed = await req.json();
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return jsonResponse({ error: 'Invalid JSON request body' }, 400);
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return jsonResponse({ error: 'Invalid JSON request body' }, 400);
+    }
+
+    const action = body.action;
     const timestamp = Math.floor(Date.now() / 1000);
 
     if (action === 'sign_upload') {
-      const memberId = String(body?.member_id ?? '').trim();
-      if (!memberId) {
-        return jsonResponse({ error: 'member_id is required' }, 400);
+      const memberId = String(body.member_id ?? '').trim();
+      if (!UUID_REGEX.test(memberId)) {
+        return jsonResponse({ error: 'member_id must be a valid UUID' }, 400);
       }
 
       const folder = 'lions_gym/members';
       const publicId = memberId;
       const toSign =
-        `folder=${folder}&overwrite=true&public_id=${publicId}&timestamp=${timestamp}${apiSecret}`;
+        `folder=${folder}&invalidate=true&overwrite=true&public_id=${publicId}&timestamp=${timestamp}${apiSecret}`;
       const signature = await sha1Hex(toSign);
 
       return jsonResponse({
@@ -105,21 +152,24 @@ Deno.serve(async (req: Request) => {
         folder,
         public_id: publicId,
         overwrite: true,
+        invalidate: true,
       });
     }
 
     if (action === 'delete') {
-      const imageUrl = String(body?.image_url ?? '').trim();
-      const publicId = extractPublicId(imageUrl);
+      const imageUrl = String(body.image_url ?? '').trim();
+      const publicId = extractPublicId(imageUrl, cloudName);
       if (!publicId) {
         return jsonResponse({ error: 'Invalid Cloudinary image_url' }, 400);
       }
 
-      const toSign = `public_id=${publicId}&timestamp=${timestamp}${apiSecret}`;
+      const toSign =
+        `invalidate=true&public_id=${publicId}&timestamp=${timestamp}${apiSecret}`;
       const signature = await sha1Hex(toSign);
 
       const form = new URLSearchParams({
         public_id: publicId,
+        invalidate: 'true',
         api_key: apiKey,
         timestamp: String(timestamp),
         signature,
@@ -129,15 +179,34 @@ Deno.serve(async (req: Request) => {
         `https://api.cloudinary.com/v1_1/${cloudName}/image/destroy`,
         { method: 'POST', body: form },
       );
-      const result = await resp.json();
-      if (!resp.ok) {
-        return jsonResponse({ error: 'Cloudinary destroy failed', detail: result }, resp.status);
+      const rawText = await resp.text();
+      let parsed: Record<string, unknown> | null = null;
+      try {
+        const candidate = JSON.parse(rawText);
+        if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) {
+          parsed = candidate as Record<string, unknown>;
+        }
+      } catch {
+        // Upstream returned a non-JSON response
       }
-      return jsonResponse({ ok: true, result });
+
+      if (!resp.ok) {
+        console.error('Cloudinary destroy failed:', resp.status, rawText);
+        return jsonResponse(
+          { error: 'Cloudinary destroy failed' },
+          resp.status >= 500 ? 502 : 400,
+        );
+      }
+
+      return jsonResponse({
+        ok: true,
+        result: typeof parsed?.result === 'string' ? parsed.result : 'ok',
+      });
     }
 
     return jsonResponse({ error: 'Unsupported action' }, 400);
   } catch (err) {
-    return jsonResponse({ error: String(err) }, 500);
+    console.error('cloudinary-media error:', err);
+    return jsonResponse({ error: 'Internal server error' }, 500);
   }
 });

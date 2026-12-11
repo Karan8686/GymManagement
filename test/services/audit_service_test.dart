@@ -13,42 +13,45 @@ class _FakeGoTrueClient extends Fake implements GoTrueClient {
   User? get currentUser => _user;
 }
 
-class _FakeAuditFilterBuilder extends Fake
-    implements PostgrestFilterBuilder<dynamic> {
+class _FakeAuditFilterBuilder<T> extends Fake
+    implements PostgrestFilterBuilder<T> {
+  final Object? error;
+  _FakeAuditFilterBuilder({this.error});
+
   @override
   Future<R> then<R>(
-    FutureOr<R> Function(dynamic value) onValue, {
+    FutureOr<R> Function(T value) onValue, {
     Function? onError,
   }) {
-    return Future<dynamic>.value(null).then(onValue, onError: onError);
-  }
-}
-
-class _FakeAuditQueryBuilder extends Fake implements SupabaseQueryBuilder {
-  final List<Map<String, dynamic>> inserted;
-  _FakeAuditQueryBuilder(this.inserted);
-
-  @override
-  PostgrestFilterBuilder<dynamic> insert(
-    Object values, {
-    bool defaultToNull = true,
-  }) {
-    inserted.add(Map<String, dynamic>.from(values as Map));
-    return _FakeAuditFilterBuilder();
+    if (error != null) {
+      return Future<T>.error(error!).then(onValue, onError: onError);
+    }
+    return Future<T>.value(null as T).then(onValue, onError: onError);
   }
 }
 
 class _FakeAuditSupabaseClient extends Fake implements SupabaseClient {
   final User? user;
-  final List<Map<String, dynamic>> inserted = [];
+  final Object? rpcError;
+  final List<Map<String, dynamic>> rpcCalls = [];
 
-  _FakeAuditSupabaseClient(this.user);
+  _FakeAuditSupabaseClient(this.user, {this.rpcError});
 
   @override
   GoTrueClient get auth => _FakeGoTrueClient(user);
 
   @override
-  SupabaseQueryBuilder from(String table) => _FakeAuditQueryBuilder(inserted);
+  PostgrestFilterBuilder<T> rpc<T>(
+    String fn, {
+    Map<String, dynamic>? params,
+    dynamic get = false,
+  }) {
+    rpcCalls.add({
+      'fn': fn,
+      'params': params == null ? null : Map<String, dynamic>.from(params),
+    });
+    return _FakeAuditFilterBuilder<T>(error: rpcError);
+  }
 }
 
 void main() {
@@ -102,7 +105,7 @@ void main() {
       expect(logs.last['action'], 'ACTION_5');
     });
 
-    test('persists to public.audit_logs when authenticated', () async {
+    test('persists via log_audit_event RPC when authenticated', () async {
       const fakeUser = User(
         id: 'admin-uuid-1',
         appMetadata: {},
@@ -118,13 +121,40 @@ void main() {
         client: fakeClient,
       );
 
-      expect(fakeClient.inserted, hasLength(1));
-      expect(fakeClient.inserted.first, {
-        'action': 'DELETE_MEMBER',
-        'details': 'Deleted member m-1',
+      expect(fakeClient.rpcCalls, hasLength(1));
+      expect(fakeClient.rpcCalls.first, {
+        'fn': 'log_audit_event',
+        'params': {
+          'p_action': 'DELETE_MEMBER',
+          'p_details': 'Deleted member m-1',
+        },
       });
       final local = await AuditService.getRecentLogs(1);
       expect(local.first['user_id'], 'admin-uuid-1');
+    });
+
+    test('does not throw when log_audit_event RPC fails', () async {
+      const fakeUser = User(
+        id: 'admin-uuid-1',
+        appMetadata: {},
+        userMetadata: {},
+        aud: 'authenticated',
+        createdAt: '2026-01-01T00:00:00Z',
+      );
+      final fakeClient = _FakeAuditSupabaseClient(
+        fakeUser,
+        rpcError: const PostgrestException(message: 'RPC failed'),
+      );
+
+      await AuditService.log(
+        'UPDATE_MEMBER',
+        'Updated member m-2',
+        client: fakeClient,
+      );
+
+      expect(fakeClient.rpcCalls, hasLength(1));
+      final local = await AuditService.getRecentLogs(1);
+      expect(local.first['action'], 'UPDATE_MEMBER');
     });
   });
 }

@@ -46,6 +46,7 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
     try {
       final service = ref.read(whatsappBackendServiceProvider);
       await action(service);
+      if (!mounted) return;
       ref.invalidate(whatsappStatusProvider);
       if (refreshLogs) {
         ref.invalidate(whatsappLogsProvider);
@@ -61,11 +62,16 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
   }
 
   Future<void> _openWebQr() async {
-    final service = ref.read(whatsappBackendServiceProvider);
-    final uri = Uri.parse(service.webQrUrl);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else {
+    try {
+      final service = ref.read(whatsappBackendServiceProvider);
+      final uri = Uri.parse(service.webQrUrl);
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else {
+        _showToast('Could not open Web QR URL', isError: true);
+      }
+    } catch (e) {
+      Logger.w('WhatsAppAdminScreen', 'Error opening Web QR URL', e);
       _showToast('Could not open Web QR URL', isError: true);
     }
   }

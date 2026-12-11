@@ -98,7 +98,7 @@ Widget _wrapScreen(
 
 void main() {
   group('friendlyErrorMessage', () {
-    test('maps SocketException, TimeoutException, AuthException, and strips Exception prefix',
+    test('maps SocketException, TimeoutException, AuthException, UserFacingException, and masks unknown exceptions',
         () {
       expect(
         friendlyErrorMessage(const SocketException('Failed host lookup')),
@@ -118,7 +118,7 @@ void main() {
       );
       expect(
         friendlyErrorMessage(Exception('Custom failure')),
-        'Custom failure',
+        'Something went wrong. Please try again.',
       );
     });
   });

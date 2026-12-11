@@ -21,6 +21,21 @@ class RenewalScreen extends ConsumerStatefulWidget {
 
   final Member member;
 
+  /// Computes the default renewal start date: `expiry + 1 day`, clamped to
+  /// `today` (date-only) if `expiry + 1 day` is in the past.
+  static DateTime defaultRenewalStartDate(
+    DateTime? expiry, {
+    DateTime? now,
+  }) {
+    final refNow = now ?? DateTime.now();
+    final today = DateTime(refNow.year, refNow.month, refNow.day);
+    if (expiry == null) return today;
+    final localExpiry = expiry.toLocal();
+    final nextDay = DateTime(localExpiry.year, localExpiry.month, localExpiry.day)
+        .add(const Duration(days: 1));
+    return nextDay.isBefore(today) ? today : nextDay;
+  }
+
   @override
   ConsumerState<RenewalScreen> createState() => _RenewalScreenState();
 }
@@ -29,39 +44,45 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
   String? _selectedPlanKey;
   late DateTime _selectedPaymentDate;
   late DateTime _selectedStartDate;
-  late DateTime _selectedExpiryDate;
+  DateTime _selectedExpiryDate = DateTime.now();
   bool _isUpdating = false;
+
+  String? _resolveInitialPlanKey(List<GymPlan> plans) {
+    final activePlans = plans.where((p) => p.isActive).toList(growable: false);
+    return GymPlans.byId(widget.member.planId, plans: plans)?.key ??
+        GymPlans.resolvePlanKey(
+          widget.member.rawData,
+          widget.member.membershipFees,
+          plans: plans,
+        ) ??
+        (activePlans.isNotEmpty ? activePlans.first.key : null);
+  }
 
   @override
   void initState() {
     super.initState();
-    final activePlans = ref.read(activePlansProvider);
-    final allPlans = ref.read(plansProvider).valueOrNull ?? GymPlans.all;
-    _selectedPlanKey = GymPlans.byId(widget.member.planId, plans: allPlans)?.key ??
-        GymPlans.resolvePlanKey(
-          widget.member.rawData,
-          widget.member.membershipFees,
-          plans: allPlans,
-        ) ??
-        (activePlans.isNotEmpty ? activePlans.first.key : null);
+    final loadedPlans = ref.read(plansProvider).valueOrNull;
+    if (loadedPlans != null) {
+      _selectedPlanKey = _resolveInitialPlanKey(loadedPlans);
+    }
 
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
     _selectedPaymentDate = now;
-    final expiry = widget.member.membershipExpiryDate;
-    _selectedStartDate = expiry != null
-        ? DateTime(expiry.year, expiry.month, expiry.day)
-            .add(const Duration(days: 1))
-        : today;
+    _selectedStartDate = RenewalScreen.defaultRenewalStartDate(
+      widget.member.membershipExpiryDate,
+      now: now,
+    );
+    _selectedExpiryDate = _selectedStartDate;
 
     _recalculateExpiry(notify: false);
   }
 
   void _recalculateExpiry({bool notify = true}) {
     if (_selectedPlanKey == null) return;
-    final allPlans = ref.read(plansProvider).valueOrNull ?? GymPlans.all;
+    final loadedPlans = ref.read(plansProvider).valueOrNull;
+    if (loadedPlans == null) return;
     final months =
-        GymPlans.byKey(_selectedPlanKey!, plans: allPlans)?.months ?? 1;
+        GymPlans.byKey(_selectedPlanKey!, plans: loadedPlans)?.months ?? 1;
     final calculated = GymDateUtils.addMonths(_selectedStartDate, months)
         .subtract(const Duration(days: 1));
     if (notify) {
@@ -130,7 +151,7 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
         );
       },
     );
-    if (date != null) {
+    if (date != null && mounted) {
       onPicked(date);
     }
   }
@@ -148,9 +169,19 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
       return;
     }
 
-    final allPlans = ref.read(plansProvider).valueOrNull ?? GymPlans.all;
-    final plan = GymPlans.byKey(_selectedPlanKey!, plans: allPlans) ??
-        GymPlans.byKey(_selectedPlanKey!);
+    final loadedPlans = ref.read(plansProvider).valueOrNull;
+    if (loadedPlans == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Membership plans are still loading, please wait',
+            style: TextStyle(color: AppTheme.error),
+          ),
+        ),
+      );
+      return;
+    }
+    final plan = GymPlans.byKey(_selectedPlanKey!, plans: loadedPlans);
     if (plan == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -187,7 +218,7 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
     setState(() => _isUpdating = true);
 
     final updatedData = Map<String, dynamic>.from(widget.member.rawData);
-    for (final p in allPlans) {
+    for (final p in loadedPlans) {
       updatedData[p.key] = '';
     }
     for (final key in GymPlans.keys) {
@@ -248,9 +279,21 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
             ? widget.member.id.substring(0, 8)
             : widget.member.id);
 
-    final allPlans = ref.watch(plansProvider).valueOrNull ?? GymPlans.all;
-    final selectedPlan = _selectedPlanKey != null
-        ? GymPlans.byKey(_selectedPlanKey!, plans: allPlans)
+    final plansAsync = ref.watch(plansProvider);
+    ref.listen<AsyncValue<List<GymPlan>>>(plansProvider, (_, next) {
+      final plans = next.valueOrNull;
+      if (plans != null && _selectedPlanKey == null && mounted) {
+        setState(() {
+          _selectedPlanKey = _resolveInitialPlanKey(plans);
+          _recalculateExpiry(notify: false);
+        });
+      }
+    });
+
+    final loadedPlans = plansAsync.valueOrNull;
+    final plansLoading = plansAsync.isLoading && !plansAsync.hasValue;
+    final selectedPlan = (_selectedPlanKey != null && loadedPlans != null)
+        ? GymPlans.byKey(_selectedPlanKey!, plans: loadedPlans)
         : null;
 
     return Scaffold(
@@ -353,26 +396,35 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                               SizedBox(height: 4.h),
                               Row(
                                 children: [
-                                  Text(
-                                    'SR NO: $srDisplay',
-                                    style: GoogleFonts.jetBrainsMono(
-                                      fontSize: 11.sp,
-                                      color: AppTheme.mutedText,
-                                    ),
-                                  ),
-                                  const Spacer(),
-                                  if (widget.member.membershipExpiryDate != null)
-                                    Text(
-                                      'EXPIRY: ${GymDateUtils.formatDisplayDate(widget.member.membershipExpiryDate!)}',
+                                  Flexible(
+                                    child: Text(
+                                      'SR NO: $srDisplay',
                                       style: GoogleFonts.jetBrainsMono(
                                         fontSize: 11.sp,
-                                        color: (widget.member.daysUntilExpiry ??
-                                                    0) <
-                                                0
-                                            ? AppTheme.error
-                                            : AppTheme.primary,
+                                        color: AppTheme.mutedText,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  if (widget.member.membershipExpiryDate !=
+                                      null) ...[
+                                    SizedBox(width: 8.w),
+                                    Flexible(
+                                      child: Text(
+                                        'EXPIRY: ${GymDateUtils.formatDisplayDate(widget.member.membershipExpiryDate!)}',
+                                        textAlign: TextAlign.end,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.jetBrainsMono(
+                                          fontSize: 11.sp,
+                                          color: (widget.member.daysUntilExpiry ??
+                                                      0) <
+                                                  0
+                                              ? AppTheme.error
+                                              : AppTheme.primary,
+                                        ),
                                       ),
                                     ),
+                                  ],
                                 ],
                               ),
                             ],
@@ -384,15 +436,52 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                   SizedBox(height: 20.h),
                   _buildSectionTitle('SELECT PLAN'),
                   SizedBox(height: 8.h),
-                  PlanSelector(
-                    selectedPlanKey: _selectedPlanKey,
-                    onPlanSelected: (planKey, fee, months) {
-                      setState(() {
-                        _selectedPlanKey = planKey;
-                        _recalculateExpiry(notify: false);
-                      });
-                    },
-                  ),
+                  if (plansLoading)
+                    Padding(
+                      padding: EdgeInsets.symmetric(vertical: 20.h),
+                      child: const Center(
+                        child: ExpressiveLoader(
+                          semanticsLabel: 'Loading membership plans',
+                        ),
+                      ),
+                    )
+                  else if (plansAsync.hasError && !plansAsync.hasValue)
+                    Container(
+                      width: double.infinity,
+                      padding: EdgeInsets.all(14.w),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(8.w),
+                        border: Border.all(
+                          color: AppTheme.error.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Failed to load plans',
+                              style: TextStyle(color: AppTheme.error),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () =>
+                                ref.read(plansProvider.notifier).refresh(),
+                            child: const Text('RETRY'),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    PlanSelector(
+                      selectedPlanKey: _selectedPlanKey,
+                      onPlanSelected: (planKey, fee, months) {
+                        setState(() {
+                          _selectedPlanKey = planKey;
+                          _recalculateExpiry(notify: false);
+                        });
+                      },
+                    ),
                   SizedBox(height: 20.h),
                   _buildSectionTitle('DATES'),
                   SizedBox(height: 8.h),
@@ -550,7 +639,12 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                           ),
                           elevation: 0,
                         ),
-                        onPressed: _isUpdating ? null : _confirmRenewal,
+                        onPressed: (_isUpdating ||
+                                plansLoading ||
+                                loadedPlans == null ||
+                                _selectedPlanKey == null)
+                            ? null
+                            : _confirmRenewal,
                         child: _isUpdating
                             ? Row(
                                 mainAxisAlignment: MainAxisAlignment.center,

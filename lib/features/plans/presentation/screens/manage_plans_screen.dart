@@ -6,14 +6,22 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/config/app_motion.dart';
 import '../../../../core/config/app_theme.dart';
 import '../../../../core/config/gym_plans.dart';
+import '../../../../core/supabase/result.dart';
 import '../providers/plan_providers.dart';
 
 /// Admin screen for viewing, creating, editing, and archiving membership plans.
-class ManagePlansScreen extends ConsumerWidget {
+class ManagePlansScreen extends ConsumerStatefulWidget {
   const ManagePlansScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ManagePlansScreen> createState() => _ManagePlansScreenState();
+}
+
+class _ManagePlansScreenState extends ConsumerState<ManagePlansScreen> {
+  final Set<String> _togglingIds = <String>{};
+
+  @override
+  Widget build(BuildContext context) {
     final plansAsync = ref.watch(plansProvider);
 
     return Scaffold(
@@ -37,6 +45,11 @@ class ManagePlansScreen extends ConsumerWidget {
               context,
               ref,
               nextSortOrder: (plansAsync.valueOrNull?.length ?? 0) + 1,
+              existingKeys:
+                  plansAsync.valueOrNull
+                          ?.map((p) => p.key.toLowerCase())
+                          .toSet() ??
+                      const {},
             ),
           ),
         ],
@@ -111,11 +124,20 @@ class ManagePlansScreen extends ConsumerWidget {
                   )
                 else
                   ...activePlans.map(
-                    (plan) => _PlanListTile(
-                      plan: plan,
-                      onEdit: () => _openPlanSheet(context, ref, existing: plan),
-                      onToggleActive: () => _toggleActive(context, ref, plan),
-                    ),
+                    (plan) {
+                      final toggleKey =
+                          (plan.id != null && plan.id!.isNotEmpty)
+                              ? plan.id!
+                              : plan.key;
+                      return _PlanListTile(
+                        plan: plan,
+                        onEdit: () =>
+                            _openPlanSheet(context, ref, existing: plan),
+                        onToggleActive: _togglingIds.contains(toggleKey)
+                            ? null
+                            : () => _toggleActive(plan),
+                      );
+                    },
                   ),
                 if (archivedPlans.isNotEmpty) ...[
                   SizedBox(height: 20.h),
@@ -125,11 +147,20 @@ class ManagePlansScreen extends ConsumerWidget {
                   ),
                   SizedBox(height: 8.h),
                   ...archivedPlans.map(
-                    (plan) => _PlanListTile(
-                      plan: plan,
-                      onEdit: () => _openPlanSheet(context, ref, existing: plan),
-                      onToggleActive: () => _toggleActive(context, ref, plan),
-                    ),
+                    (plan) {
+                      final toggleKey =
+                          (plan.id != null && plan.id!.isNotEmpty)
+                              ? plan.id!
+                              : plan.key;
+                      return _PlanListTile(
+                        plan: plan,
+                        onEdit: () =>
+                            _openPlanSheet(context, ref, existing: plan),
+                        onToggleActive: _togglingIds.contains(toggleKey)
+                            ? null
+                            : () => _toggleActive(plan),
+                      );
+                    },
                   ),
                 ],
               ],
@@ -140,39 +171,46 @@ class ManagePlansScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _toggleActive(
-    BuildContext context,
-    WidgetRef ref,
-    GymPlan plan,
-  ) async {
-    final result = await ref.read(plansProvider.notifier).togglePlanActive(plan);
-    if (!context.mounted) return;
-    result.when(
-      success: (updated) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: AppTheme.surfaceContainer,
-            content: Text(
-              updated.isActive
-                  ? '${updated.label} reactivated'
-                  : '${updated.label} archived',
-              style: const TextStyle(color: Colors.white),
+  Future<void> _toggleActive(GymPlan plan) async {
+    final toggleKey =
+        (plan.id != null && plan.id!.isNotEmpty) ? plan.id! : plan.key;
+    if (_togglingIds.contains(toggleKey)) return;
+    setState(() => _togglingIds.add(toggleKey));
+    try {
+      final result =
+          await ref.read(plansProvider.notifier).togglePlanActive(plan);
+      if (!mounted) return;
+      result.when(
+        success: (updated) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: AppTheme.surfaceContainer,
+              content: Text(
+                updated.isActive
+                    ? '${updated.label} reactivated'
+                    : '${updated.label} archived',
+                style: const TextStyle(color: Colors.white),
+              ),
             ),
-          ),
-        );
-      },
-      failure: (failure) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: AppTheme.surfaceContainer,
-            content: Text(
-              failure.message,
-              style: const TextStyle(color: AppTheme.error),
+          );
+        },
+        failure: (failure) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: AppTheme.surfaceContainer,
+              content: Text(
+                failure.message,
+                style: const TextStyle(color: AppTheme.error),
+              ),
             ),
-          ),
-        );
-      },
-    );
+          );
+        },
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _togglingIds.remove(toggleKey));
+      }
+    }
   }
 
   Future<void> _openPlanSheet(
@@ -249,7 +287,7 @@ class _EmptySectionCard extends StatelessWidget {
 class _PlanListTile extends StatelessWidget {
   final GymPlan plan;
   final VoidCallback onEdit;
-  final VoidCallback onToggleActive;
+  final VoidCallback? onToggleActive;
 
   const _PlanListTile({
     required this.plan,
@@ -393,7 +431,7 @@ class _PlanFormSheet extends StatefulWidget {
   final GymPlan? existing;
   final int defaultSortOrder;
   final Set<String> existingKeys;
-  final Future<dynamic> Function(GymPlan plan) onSave;
+  final Future<Result<GymPlan>> Function(GymPlan plan) onSave;
 
   const _PlanFormSheet({
     required this.existing,
@@ -426,11 +464,11 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
 
   bool get _hasChanges {
     if (widget.existing == null) return true;
-    return _labelController.text != _initialLabel ||
-        _categoryController.text != _initialCategory ||
-        _feeController.text != _initialFee ||
-        _monthsController.text != _initialMonths ||
-        _sortOrderController.text != _initialSortOrder;
+    return _labelController.text.trim() != _initialLabel.trim() ||
+        _categoryController.text.trim() != _initialCategory.trim() ||
+        _feeController.text.trim() != _initialFee.trim() ||
+        _monthsController.text.trim() != _initialMonths.trim() ||
+        _sortOrderController.text.trim() != _initialSortOrder.trim();
   }
 
   void _onFieldChanged() {
@@ -626,6 +664,15 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
                       label: 'Order',
                       hint: '1',
                       keyboardType: TextInputType.number,
+                      validator: (v) {
+                        final text = v?.trim() ?? '';
+                        if (text.isEmpty) return null;
+                        final parsed = int.tryParse(text);
+                        if (parsed == null || parsed < 0) {
+                          return 'Enter >= 0';
+                        }
+                        return null;
+                      },
                     ),
                   ),
                 ],

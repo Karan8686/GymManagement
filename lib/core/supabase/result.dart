@@ -14,12 +14,24 @@ class Failure {
   });
 
   @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Failure &&
+          runtimeType == other.runtimeType &&
+          message == other.message &&
+          code == other.code &&
+          originalException == other.originalException;
+
+  @override
+  int get hashCode => Object.hash(message, code, originalException);
+
+  @override
   String toString() => 'Failure(message: $message, code: $code)';
 }
 
 /// Generic Result type to handle Success and Error states cleanly without raw exceptions.
 @immutable
-abstract class Result<T> {
+sealed class Result<T> {
   const Result();
 
   const factory Result.success(T data) = Success<T>;
@@ -47,10 +59,36 @@ abstract class Result<T> {
 class Success<T> extends Result<T> {
   final T data;
   const Success(this.data);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Success<T> &&
+          runtimeType == other.runtimeType &&
+          data == other.data;
+
+  @override
+  int get hashCode => data.hashCode;
+
+  @override
+  String toString() => 'Success(data: $data)';
 }
 
 @immutable
 class Error<T> extends Result<T> {
   final Failure failure;
   const Error(this.failure);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Error<T> &&
+          runtimeType == other.runtimeType &&
+          failure == other.failure;
+
+  @override
+  int get hashCode => failure.hashCode;
+
+  @override
+  String toString() => 'Error(failure: $failure)';
 }

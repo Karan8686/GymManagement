@@ -9,20 +9,29 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../utils/logger.dart';
 import '../config/app_config_service.dart';
 import '../config/env.dart';
+import '../supabase/supabase_client_provider.dart';
+
+/// Shared long-lived [http.Client] for Cloudinary uploads so refreshing
+/// [appConfigProvider] does not close an in-flight client.
+final cloudinaryHttpClientProvider = Provider<http.Client>((ref) {
+  final client = http.Client();
+  ref.onDispose(client.close);
+  return client;
+});
 
 /// Riverpod provider for [CloudinaryStorageService].
 final cloudinaryStorageServiceProvider = Provider<CloudinaryStorageService>(
   (ref) {
+    final client = ref.watch(cloudinaryHttpClientProvider);
+    final supabase = ref.watch(supabaseClientProvider);
     final config = ref.watch(appConfigProvider).valueOrNull;
-    final service = CloudinaryStorageService(
+    return CloudinaryStorageService(
+      client,
       null,
-      null,
-      null,
+      supabase,
       config?.cloudinaryCloudName,
       config?.cloudinaryUploadPreset,
     );
-    ref.onDispose(service.dispose);
-    return service;
   },
 );
 
@@ -30,6 +39,7 @@ final cloudinaryStorageServiceProvider = Provider<CloudinaryStorageService>(
 /// via the `cloudinary-media` Supabase Edge Function.
 class CloudinaryStorageService {
   final http.Client _client;
+  final bool _ownsClient;
   final Future<bool> Function(String imageUrl)? _onDeleteViaEdge;
   final SupabaseClient? _supabaseClient;
   final String _cloudName;
@@ -42,6 +52,7 @@ class CloudinaryStorageService {
     String? cloudName,
     String? uploadPreset,
   ])  : _client = client ?? http.Client(),
+        _ownsClient = client == null,
         _onDeleteViaEdge = onDeleteViaEdge,
         _supabaseClient = supabaseClient,
         _cloudName = (cloudName != null && cloudName.trim().isNotEmpty)
@@ -52,7 +63,11 @@ class CloudinaryStorageService {
                 ? uploadPreset.trim()
                 : Env.cloudinaryUploadPreset;
 
-  void dispose() => _client.close();
+  void dispose() {
+    if (_ownsClient) {
+      _client.close();
+    }
+  }
 
   /// Generates a cryptographically random UUIDv4 for client-side member IDs.
   static String generateMemberId() {
@@ -69,6 +84,7 @@ class CloudinaryStorageService {
 
   static const int _maxUploadDimension = 800;
   static const int _jpegQuality = 75;
+  static int _tempFileCounter = 0;
 
   /// Returns a Cloudinary delivery URL with `f_auto,q_auto` and optional
   /// resizing/face-crop transformations inserted after `/image/upload/`.
@@ -115,8 +131,9 @@ class CloudinaryStorageService {
       final compressedBytes = await compute(_compressImageBytes, bytes);
       if (compressedBytes == null) return null;
 
+      final tempId = _tempFileCounter++;
       final tempFile = File(
-        '${Directory.systemTemp.path}/upload_${DateTime.now().microsecondsSinceEpoch}.jpg',
+        '${Directory.systemTemp.path}/upload_${DateTime.now().microsecondsSinceEpoch}_$tempId.jpg',
       );
       await tempFile.writeAsBytes(compressedBytes, flush: true);
       return tempFile;
@@ -170,7 +187,19 @@ class CloudinaryStorageService {
       if (response.status >= 200 &&
           response.status < 300 &&
           response.data is Map) {
-        return Map<String, dynamic>.from(response.data as Map);
+        final data = Map<String, dynamic>.from(response.data as Map);
+        final apiKey = data['api_key']?.toString().trim() ?? '';
+        final timestamp = data['timestamp']?.toString().trim() ?? '';
+        final signature = data['signature']?.toString().trim() ?? '';
+        if (apiKey.isNotEmpty &&
+            timestamp.isNotEmpty &&
+            signature.isNotEmpty) {
+          return data;
+        }
+        Logger.w(
+          'CloudinaryStorage',
+          'Signed upload response missing required fields (api_key/timestamp/signature)',
+        );
       }
     } catch (e) {
       Logger.w(
@@ -222,6 +251,9 @@ class CloudinaryStorageService {
             signed['public_id']?.toString() ?? memberId;
         request.fields['overwrite'] =
             (signed['overwrite'] ?? true).toString();
+        if (signed['invalidate'] != null) {
+          request.fields['invalidate'] = signed['invalidate'].toString();
+        }
       } else {
         request.fields['upload_preset'] = _uploadPreset;
         request.fields['folder'] = 'lions_gym/members';
@@ -281,6 +313,72 @@ class CloudinaryStorageService {
     if (uri == null || !uri.hasScheme || uri.host.isEmpty) return false;
     final host = uri.host.toLowerCase();
     return host == 'cloudinary.com' || host.endsWith('.cloudinary.com');
+  }
+
+  static final RegExp _versionSegmentPattern = RegExp(r'(?:^|/)v\d+/(.+)$');
+  static final RegExp _transformSegmentPattern = RegExp(
+    r'^(?:[^/]*,[^/]*|(?:f|q|w|h|c|g|e|t|ar|dpr|fl|bo|b|co|d|dl|dn|du|eo|fps|ki|l|o|pg|r|so|u|vc|vs|x|y|z)_[^/]+)$',
+  );
+
+  /// Extracts the Cloudinary `public_id` (including folder) from [imageUrl],
+  /// matching the `cloudinary-media` Edge Function's extraction logic.
+  /// Returns `null` if [imageUrl] is not a valid Cloudinary upload URL.
+  static String? extractPublicId(String imageUrl) {
+    if (!_isCloudinaryUrl(imageUrl)) return null;
+    final uri = Uri.tryParse(imageUrl.trim());
+    if (uri == null) return null;
+
+    const marker = '/image/upload/';
+    final idx = uri.path.indexOf(marker);
+    if (idx == -1) return null;
+
+    var rest = uri.path.substring(idx + marker.length);
+    final versionMatch = _versionSegmentPattern.firstMatch(rest);
+    if (versionMatch != null) {
+      rest = versionMatch.group(1)!;
+    } else {
+      while (rest.contains('/')) {
+        final slashIdx = rest.indexOf('/');
+        final segment = rest.substring(0, slashIdx);
+        if (!_transformSegmentPattern.hasMatch(segment)) break;
+        rest = rest.substring(slashIdx + 1);
+      }
+    }
+    final dotIdx = rest.lastIndexOf('.');
+    if (dotIdx != -1) {
+      rest = rest.substring(0, dotIdx);
+    }
+    if (rest.isEmpty) return null;
+    return Uri.decodeComponent(rest);
+  }
+
+  /// Returns `true` when [oldImageUrl] is a Cloudinary asset that should be
+  /// deleted after saving [newImageUrl] (either removed or replaced with a
+  /// different `public_id`, avoiding deletion when `overwrite: true` reused
+  /// the same `public_id`).
+  static bool shouldDeleteReplacedImage(
+    String? oldImageUrl,
+    String? newImageUrl,
+  ) {
+    if (oldImageUrl == null || !_isCloudinaryUrl(oldImageUrl)) return false;
+    if (newImageUrl == null || newImageUrl.trim().isEmpty) return true;
+    final oldPublicId = extractPublicId(oldImageUrl);
+    final newPublicId = extractPublicId(newImageUrl);
+    if (oldPublicId == null) return false;
+    return oldPublicId != newPublicId;
+  }
+
+  /// Returns `true` when [uploadedUrl] should be rolled back on save failure,
+  /// skipping deletion if it overwrote [oldImageUrl]'s existing `public_id`.
+  static bool shouldRollbackUploadedImage(
+    String? uploadedUrl,
+    String? oldImageUrl,
+  ) {
+    if (uploadedUrl == null || !_isCloudinaryUrl(uploadedUrl)) return false;
+    if (oldImageUrl == null || oldImageUrl.trim().isEmpty) return true;
+    final uploadedPublicId = extractPublicId(uploadedUrl);
+    final oldPublicId = extractPublicId(oldImageUrl);
+    return uploadedPublicId == null || uploadedPublicId != oldPublicId;
   }
 
   /// Deletes a Cloudinary image by [imageUrl] via the `cloudinary-media`

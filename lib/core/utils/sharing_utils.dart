@@ -25,10 +25,13 @@ LIONS GYM''';
 
   static String? normalizePhone(String contact) {
     var digits = contact.replaceAll(_nonDigitRegex, '');
+    if (digits.startsWith('00')) {
+      digits = digits.substring(2);
+    }
     if (digits.length == 11 && digits.startsWith('0')) {
       digits = digits.substring(1);
     }
-    if (digits.length < 10) return null;
+    if (digits.length < 10 || digits.length > 15) return null;
     return digits.length == 10 ? '91$digits' : digits;
   }
 }

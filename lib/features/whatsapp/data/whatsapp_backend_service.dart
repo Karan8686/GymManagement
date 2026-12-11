@@ -4,13 +4,19 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/config/env.dart';
+import '../../../core/utils/error_message_utils.dart';
 
 /// Exception thrown when a Baileys WhatsApp backend request fails.
-class WhatsAppBackendException implements Exception {
+class WhatsAppBackendException implements UserFacingException {
   final String message;
   final int? statusCode;
 
   const WhatsAppBackendException(this.message, {this.statusCode});
+
+  @override
+  String get userMessage => message.isNotEmpty
+      ? message
+      : 'WhatsApp service is currently unavailable.';
 
   @override
   String toString() => statusCode != null
@@ -254,7 +260,7 @@ class WhatsAppBackendService {
   }
 
   /// Web QR page URL for linking the gym WhatsApp account.
-  String get webQrUrl => '$_baseUrl/qr?account=gym';
+  String get webQrUrl => _uri('/qr', const {'account': 'gym'}).toString();
 
   Future<Map<String, String>> _authHeaders() async {
     final token = _accessTokenProvider != _defaultTokenProvider
@@ -274,16 +280,32 @@ class WhatsAppBackendService {
   }
 
   Uri _uri(String path, [Map<String, String>? queryParameters]) {
+    if (_baseUrl.trim().isEmpty) {
+      throw const WhatsAppBackendException(
+        'WhatsApp backend URL is not configured. Set whatsapp_backend_url in Supabase app_config.',
+      );
+    }
     final uri = Uri.parse('$_baseUrl$path');
+    if (uri.host.isEmpty) {
+      throw WhatsAppBackendException(
+        'Invalid WhatsApp backend URL: $_baseUrl',
+      );
+    }
     if (queryParameters == null || queryParameters.isEmpty) return uri;
     return uri.replace(queryParameters: queryParameters);
   }
 
   Map<String, dynamic> _decodeObject(String body) {
     if (body.trim().isEmpty) return <String, dynamic>{};
-    final decoded = jsonDecode(body);
-    if (decoded is Map<String, dynamic>) return decoded;
-    return <String, dynamic>{'data': decoded};
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) return decoded;
+      return <String, dynamic>{'data': decoded};
+    } on FormatException {
+      throw const WhatsAppBackendException(
+        'Invalid JSON response from WhatsApp backend',
+      );
+    }
   }
 
   String _extractErrorMessage(http.Response response) {
@@ -343,43 +365,69 @@ class WhatsAppBackendService {
     String? message,
     bool attachQr = true,
   }) async {
-    final headers = await _authHeaders();
-    final response = await _client
-        .post(
-          _uri('/api/whatsapp/send'),
-          headers: headers,
-          body: jsonEncode({
-            'member_id': memberId,
-            'phone': phone,
-            if (message != null && message.trim().isNotEmpty)
-              'message': message,
-            'attachQr': attachQr,
-          }),
-        )
-        .timeout(_timeout);
+    try {
+      final headers = await _authHeaders();
+      final response = await _client
+          .post(
+            _uri('/api/whatsapp/send'),
+            headers: headers,
+            body: jsonEncode({
+              'member_id': memberId,
+              'phone': phone,
+              if (message != null && message.trim().isNotEmpty)
+                'message': message,
+              'attachQr': attachQr,
+            }),
+          )
+          .timeout(_timeout);
 
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      final map = _decodeObject(response.body);
-      if (map['ok'] == false) {
-        final err = map['error'] ?? map['message'] ?? 'Send failed';
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final map = _decodeObject(response.body);
+        if (map['ok'] == false) {
+          final err = map['error'] ?? map['message'] ?? 'Send failed';
+          return WhatsAppSendResult(
+            ok: false,
+            statusCode: response.statusCode,
+            error: err.toString(),
+          );
+        }
         return WhatsAppSendResult(
-          ok: false,
+          ok: true,
           statusCode: response.statusCode,
-          error: err.toString(),
+          message: map['message']?.toString(),
         );
       }
+
       return WhatsAppSendResult(
-        ok: true,
+        ok: false,
         statusCode: response.statusCode,
-        message: map['message']?.toString(),
+        error: _extractErrorMessage(response),
+      );
+    } on WhatsAppBackendException catch (e) {
+      return WhatsAppSendResult(
+        ok: false,
+        statusCode: e.statusCode ?? 0,
+        error: e.message,
+      );
+    } on TimeoutException {
+      return const WhatsAppSendResult(
+        ok: false,
+        statusCode: 0,
+        error: 'Request to WhatsApp backend timed out',
+      );
+    } on SocketException {
+      return const WhatsAppSendResult(
+        ok: false,
+        statusCode: 0,
+        error: 'Unable to reach WhatsApp backend',
+      );
+    } on http.ClientException catch (e) {
+      return WhatsAppSendResult(
+        ok: false,
+        statusCode: 0,
+        error: e.message,
       );
     }
-
-    return WhatsAppSendResult(
-      ok: false,
-      statusCode: response.statusCode,
-      error: _extractErrorMessage(response),
-    );
   }
 
   Future<Map<String, dynamic>> sendDueReminders() async {
@@ -413,7 +461,14 @@ class WhatsAppBackendService {
     }
 
     if (response.body.trim().isEmpty) return const [];
-    final decoded = jsonDecode(response.body);
+    final dynamic decoded;
+    try {
+      decoded = jsonDecode(response.body);
+    } on FormatException {
+      throw const WhatsAppBackendException(
+        'Invalid JSON response from WhatsApp backend',
+      );
+    }
     final List<dynamic> rawList;
     if (decoded is List<dynamic>) {
       rawList = decoded;
@@ -503,24 +558,31 @@ class WhatsAppBackendService {
     final result = <String, Set<String>>{};
     var from = 0;
 
-    while (true) {
-      final rows = await client
-          .from('due_reminder_log')
-          .select('member_id, due_date')
-          .eq('status', 'sent')
-          .gte('due_date', cutoffKey)
-          .range(from, from + pageSize - 1);
+    try {
+      while (true) {
+        final rows = await client
+            .from('due_reminder_log')
+            .select('member_id, due_date')
+            .eq('status', 'sent')
+            .gte('due_date', cutoffKey)
+            .order('id', ascending: true)
+            .range(from, from + pageSize - 1);
 
-      final list = rows as List;
-      for (final row in list) {
-        final memberId = row['member_id']?.toString();
-        final dueKey = _normalizeDueDateKey(row['due_date']);
-        if (memberId == null || memberId.isEmpty || dueKey == null) continue;
-        result.putIfAbsent(memberId, () => <String>{}).add(dueKey);
+        final list = rows as List;
+        for (final row in list) {
+          final memberId = row['member_id']?.toString();
+          final dueKey = _normalizeDueDateKey(row['due_date']);
+          if (memberId == null || memberId.isEmpty || dueKey == null) continue;
+          result.putIfAbsent(memberId, () => <String>{}).add(dueKey);
+        }
+
+        if (list.length < pageSize) break;
+        from += pageSize;
       }
-
-      if (list.length < pageSize) break;
-      from += pageSize;
+    } on PostgrestException catch (e) {
+      throw WhatsAppBackendException(
+        'Failed to fetch sent reminder logs: ${e.message}',
+      );
     }
 
     return result;

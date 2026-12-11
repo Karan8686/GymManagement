@@ -17,6 +17,7 @@ import '../../../import/presentation/screens/csv_import_screen.dart';
 import '../../../plans/presentation/providers/plan_providers.dart';
 import '../../../plans/presentation/screens/manage_plans_screen.dart';
 import '../../../whatsapp/presentation/screens/whatsapp_admin_screen.dart';
+import '../../../whatsapp/presentation/widgets/whatsapp_icon.dart';
 import '../../domain/member.dart';
 import '../providers/member_providers.dart';
 import '../widgets/member_card.dart';
@@ -437,7 +438,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         value: 'whatsapp_automation',
         child: Row(
           children: [
-            Icon(Icons.chat_outlined, size: 18.w),
+            WhatsAppIcon(size: 18.w, color: const Color(0xFF25D366)),
             SizedBox(width: 10.w),
             Text(
               'WhatsApp Automation',
@@ -934,7 +935,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     showModal<void>(
       context: context,
       configuration: const FadeScaleTransitionConfiguration(),
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: Text('User Profile', style: TextStyle(fontSize: 16.sp)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -984,7 +985,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Close'),
           ),
         ],

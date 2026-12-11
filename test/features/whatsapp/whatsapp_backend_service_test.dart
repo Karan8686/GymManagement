@@ -24,6 +24,16 @@ class _FakeDueLogFilterBuilder extends Fake
   }
 
   @override
+  PostgrestTransformBuilder<PostgrestList> order(
+    String column, {
+    bool ascending = false,
+    bool nullsFirst = false,
+    String? referencedTable,
+  }) {
+    return _FakeDueLogTransformBuilder(_client.rows);
+  }
+
+  @override
   PostgrestTransformBuilder<PostgrestList> range(
     int from,
     int to, {
@@ -37,6 +47,15 @@ class _FakeDueLogTransformBuilder extends Fake
     implements PostgrestTransformBuilder<PostgrestList> {
   final PostgrestList _rows;
   _FakeDueLogTransformBuilder(this._rows);
+
+  @override
+  PostgrestTransformBuilder<PostgrestList> range(
+    int from,
+    int to, {
+    String? referencedTable,
+  }) {
+    return this;
+  }
 
   @override
   Future<R> then<R>(

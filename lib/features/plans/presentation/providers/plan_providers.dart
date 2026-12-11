@@ -27,13 +27,12 @@ class PlansNotifier extends AsyncNotifier<List<GymPlan>> {
   Future<List<GymPlan>> _fetchAll() async {
     final result = await _repository.fetchAllPlans();
     return result.when(
-      success: (data) => data.isEmpty ? List<GymPlan>.from(GymPlans.all) : data,
+      success: (data) => data,
       failure: (failure) => throw failure,
     );
   }
 
   Future<void> refresh() async {
-    state = const AsyncValue.loading();
     state = await AsyncValue.guard(_fetchAll);
   }
 

@@ -15,6 +15,7 @@ import '../../../../core/utils/date_utils.dart';
 import '../../../../core/utils/error_message_utils.dart';
 import '../../../plans/presentation/providers/plan_providers.dart';
 import '../../../whatsapp/presentation/whatsapp_sharing_service.dart';
+import '../../../whatsapp/presentation/widgets/whatsapp_icon.dart';
 import '../../domain/member.dart';
 import '../providers/member_providers.dart';
 import '../widgets/member_shimmer_list.dart';
@@ -354,15 +355,25 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
                             ),
                           ],
                         )
-                      : ListView.builder(
+                      : ValueListenableBuilder<Set<String>>(
                           key: const ValueKey('inactive_list'),
-                          padding: EdgeInsets.fromLTRB(12.w, 0, 12.w, 80.h),
-                          itemCount: inactiveMembers.length,
-                          itemBuilder: (context, index) {
-                            return _buildMemberCard(
-                              context,
-                              inactiveMembers[index],
-                              plans,
+                          valueListenable: _expandedIds,
+                          builder: (context, expandedIds, _) {
+                            return ListView.builder(
+                              padding:
+                                  EdgeInsets.fromLTRB(12.w, 0, 12.w, 80.h),
+                              itemCount: inactiveMembers.length,
+                              itemBuilder: (context, index) {
+                                final member = inactiveMembers[index];
+                                return RepaintBoundary(
+                                  key: ValueKey(member.id),
+                                  child: _buildMemberCard(
+                                    member,
+                                    expandedIds,
+                                    plans,
+                                  ),
+                                );
+                              },
                             );
                           },
                         ),
@@ -398,8 +409,8 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
   }
 
   Widget _buildMemberCard(
-    BuildContext context,
     Member member,
+    Set<String> expandedIds,
     List<GymPlan> plans,
   ) {
     final daysInactive = member.daysExpired;
@@ -410,12 +421,9 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
         ? GymDateUtils.formatReadableDate(member.membershipExpiryDate!)
             .toUpperCase()
         : 'N/A';
+    final isExpanded = expandedIds.contains(member.id);
 
-    return ValueListenableBuilder<Set<String>>(
-      valueListenable: _expandedIds,
-      builder: (context, expandedIds, _) {
-        final isExpanded = expandedIds.contains(member.id);
-        return Container(
+    return Container(
           margin: EdgeInsets.only(bottom: 12.h),
           decoration: BoxDecoration(
             color: AppTheme.surfaceContainer,
@@ -532,7 +540,7 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
                                         SharedAxisTransitionType.vertical,
                                   ),
                                 );
-                                if (result == true && context.mounted) {
+                                if (result == true && mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: Text(
@@ -573,8 +581,7 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
                             if (member.contactNumber.isNotEmpty) ...[
                               SizedBox(width: 6.w),
                               IconButton(
-                                icon: Icon(
-                                  Icons.chat_bubble_outline,
+                                icon: WhatsAppIcon(
                                   size: 20.w,
                                   color: const Color(0xFF25D366),
                                 ),
@@ -673,8 +680,6 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
               ],
           ),
         );
-      },
-    );
   }
 
   Widget _buildInitialsAvatar(String name) {

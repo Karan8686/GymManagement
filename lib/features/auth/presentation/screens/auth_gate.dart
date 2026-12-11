@@ -27,6 +27,44 @@ class AuthGate extends ConsumerWidget {
           child: ExpressiveLoader(),
         ),
       );
+    } else if (authChanges.hasError) {
+      currentChild = Scaffold(
+        key: const ValueKey<String>('auth_error'),
+        backgroundColor: AppTheme.background,
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.error_outline,
+                  color: AppTheme.error,
+                  size: 48,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Authentication check failed',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () => ref.invalidate(authStateChangesProvider),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primary,
+                    foregroundColor: AppTheme.onPrimary,
+                  ),
+                  child: const Text('RETRY'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
     } else {
       currentChild = const LoginScreen(key: ValueKey<String>('login_screen'));
     }

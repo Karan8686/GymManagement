@@ -3,8 +3,13 @@ import 'dart:io';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../features/whatsapp/data/whatsapp_backend_service.dart';
 import '../../utils/logger.dart';
+
+/// Marker interface for domain/service exceptions whose message is safe to
+/// display directly to end users via [friendlyErrorMessage].
+abstract interface class UserFacingException implements Exception {
+  String get userMessage;
+}
 
 /// Maps raw exceptions to user-friendly error messages while logging the
 /// underlying details via [Logger.e].
@@ -27,14 +32,12 @@ String friendlyErrorMessage(
         : 'Authentication failed. Please sign in again.';
   }
   if (error is PostgrestException) {
-    return error.message.isNotEmpty
-        ? error.message
-        : 'Database request failed. Please try again.';
+    return 'Database request failed. Please try again.';
   }
-  if (error is WhatsAppBackendException) {
-    return error.message.isNotEmpty
-        ? error.message
-        : 'WhatsApp service is currently unavailable.';
+  if (error is UserFacingException) {
+    return error.userMessage.trim().isNotEmpty
+        ? error.userMessage.trim()
+        : fallback;
   }
 
   final raw = error.toString();
@@ -49,9 +52,5 @@ String friendlyErrorMessage(
     return 'The request timed out. Please try again.';
   }
 
-  final stripped = raw.replaceFirst(RegExp(r'^Exception:\s*'), '').trim();
-  if (stripped.isEmpty || stripped == 'null') {
-    return fallback;
-  }
-  return stripped;
+  return fallback;
 }

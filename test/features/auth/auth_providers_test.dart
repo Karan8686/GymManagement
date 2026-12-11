@@ -82,14 +82,18 @@ void main() {
       expect(container.read(authControllerProvider).hasError, isTrue);
     });
 
-    test('signOut delegates to auth service and surfaces errors', () async {
+    test('signOut delegates to auth service and rethrows errors without leaving stale AsyncError',
+        () async {
       await container.read(authControllerProvider.notifier).signOut();
       expect(fakeAuth.signOutCalled, isTrue);
       expect(container.read(authControllerProvider).hasError, isFalse);
 
       fakeAuth.signOutError = Exception('Sign out failed');
-      await container.read(authControllerProvider.notifier).signOut();
-      expect(container.read(authControllerProvider).hasError, isTrue);
+      await expectLater(
+        container.read(authControllerProvider.notifier).signOut(),
+        throwsA(isA<Exception>()),
+      );
+      expect(container.read(authControllerProvider).hasError, isFalse);
     });
   });
 }

@@ -7,14 +7,11 @@ final networkServiceProvider = Provider<NetworkService>((ref) {
   return NetworkService();
 });
 
-final connectivityStreamProvider = StreamProvider<bool>((ref) {
-  return ref.watch(networkServiceProvider).connectionStatus;
-});
-
 class NetworkService {
   static final NetworkService _instance = NetworkService._internal();
   final Connectivity _connectivity = Connectivity();
   bool _isConnected = true;
+  StreamSubscription<ConnectivityResult>? _connectivitySubscription;
 
   NetworkService._internal();
 
@@ -22,6 +19,13 @@ class NetworkService {
 
   /// Initialize network status on app start
   Future<void> initialize() async {
+    _connectivitySubscription ??=
+        _connectivity.onConnectivityChanged.listen((result) {
+      _isConnected = result != ConnectivityResult.none;
+    }, onError: (Object error) {
+      _logError('Error in connectivity stream', error);
+    });
+
     try {
       final result = await _connectivity.checkConnectivity();
       _isConnected = result != ConnectivityResult.none;
@@ -51,6 +55,12 @@ class NetworkService {
   Stream<bool> get connectionStatus {
     return _connectivity.onConnectivityChanged
         .map((result) => result != ConnectivityResult.none);
+  }
+
+  /// Cancel the background connectivity subscription.
+  Future<void> dispose() async {
+    await _connectivitySubscription?.cancel();
+    _connectivitySubscription = null;
   }
 
   void _logError(String message, Object error) {

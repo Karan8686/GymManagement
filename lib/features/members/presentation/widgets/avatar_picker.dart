@@ -174,15 +174,25 @@ class AvatarPicker extends StatelessWidget {
 
     if (source == null) return;
 
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(
-      source: source,
-      imageQuality: 80,
-      maxWidth: 800,
-      maxHeight: 800,
-    );
-    if (picked != null) {
-      onImagePicked(File(picked.path));
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: source,
+        imageQuality: 80,
+        maxWidth: 800,
+        maxHeight: 800,
+      );
+      if (picked != null && context.mounted) {
+        onImagePicked(File(picked.path));
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to access camera or gallery'),
+          ),
+        );
+      }
     }
   }
 }

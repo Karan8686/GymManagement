@@ -37,6 +37,20 @@ class _FakeStorageSupabaseClient extends Fake implements SupabaseClient {
   FunctionsClient get functions => fakeFunctions;
 }
 
+class _SpyHttpClient extends http.BaseClient {
+  bool closed = false;
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    throw UnimplementedError();
+  }
+
+  @override
+  void close() {
+    closed = true;
+    super.close();
+  }
+}
+
 void main() {
   late Directory tempDir;
   late File tempImage;
@@ -44,7 +58,9 @@ void main() {
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('cloudinary_test_');
     tempImage = File('${tempDir.path}/avatar.jpg');
-    await tempImage.writeAsBytes(const [0xFF, 0xD8, 0xFF, 0xD9]);
+    await tempImage.writeAsBytes(
+      img.encodeJpg(img.Image(width: 2, height: 2)),
+    );
   });
 
   tearDown(() async {
@@ -68,8 +84,11 @@ void main() {
         );
       });
 
+      final fakeSupabase = _FakeStorageSupabaseClient(
+        _FakeFunctionsClient()..nextError = Exception('unsigned test'),
+      );
       final service = CloudinaryStorageService(
-          mockClient, null, null, 'gepiphg3', 'Lions_gym');
+          mockClient, null, fakeSupabase, 'gepiphg3', 'Lions_gym');
       final result = await service.uploadMemberImage(tempImage, 'm1');
 
       expect(result, expectedUrl);
@@ -90,8 +109,11 @@ void main() {
         return http.Response('{"error":{"message":"Invalid preset"}}', 400);
       });
 
+      final fakeSupabase = _FakeStorageSupabaseClient(
+        _FakeFunctionsClient()..nextError = Exception('unsigned test'),
+      );
       final service = CloudinaryStorageService(
-          mockClient, null, null, 'gepiphg3', 'Lions_gym');
+          mockClient, null, fakeSupabase, 'gepiphg3', 'Lions_gym');
       final result = await service.uploadMemberImage(tempImage, 'm1');
 
       expect(result, isNull);
@@ -102,8 +124,11 @@ void main() {
         throw const SocketException('Network unreachable');
       });
 
+      final fakeSupabase = _FakeStorageSupabaseClient(
+        _FakeFunctionsClient()..nextError = Exception('unsigned test'),
+      );
       final service = CloudinaryStorageService(
-          mockClient, null, null, 'gepiphg3', 'Lions_gym');
+          mockClient, null, fakeSupabase, 'gepiphg3', 'Lions_gym');
       final result = await service.uploadMemberImage(tempImage, 'm1');
 
       expect(result, isNull);
@@ -190,9 +215,55 @@ void main() {
     test('leaves already-transformed and non-Cloudinary URLs unchanged', () {
       const already =
           'https://res.cloudinary.com/gepiphg3/image/upload/f_auto,q_auto/v123/a.jpg';
-      const drive = 'https://lh3.googleusercontent.com/d/abc123';
+      const nonCloudinary = 'https://example.com/avatar.jpg';
       expect(CloudinaryStorageService.optimizedUrl(already, width: 200), already);
-      expect(CloudinaryStorageService.optimizedUrl(drive, width: 200), drive);
+      expect(
+        CloudinaryStorageService.optimizedUrl(nonCloudinary, width: 200),
+        nonCloudinary,
+      );
+    });
+
+    test('extractPublicId and shouldDeleteReplacedImage handle overwrite vs replace',
+        () {
+      const oldV1 =
+          'https://res.cloudinary.com/gepiphg3/image/upload/v100/lions_gym/members/m1.jpg';
+      const newV2 =
+          'https://res.cloudinary.com/gepiphg3/image/upload/v200/lions_gym/members/m1.jpg';
+      const legacyTs =
+          'https://res.cloudinary.com/gepiphg3/image/upload/v100/lions_gym/members/m1_170000.jpg';
+
+      expect(
+        CloudinaryStorageService.extractPublicId(oldV1),
+        'lions_gym/members/m1',
+      );
+      expect(
+        CloudinaryStorageService.extractPublicId('https://example.com/a.jpg'),
+        isNull,
+      );
+      // Same public_id (signed overwrite) must NOT trigger delete
+      expect(
+        CloudinaryStorageService.shouldDeleteReplacedImage(oldV1, newV2),
+        isFalse,
+      );
+      // Different public_id (migrating legacy timestamped asset) MUST delete old
+      expect(
+        CloudinaryStorageService.shouldDeleteReplacedImage(legacyTs, newV2),
+        isTrue,
+      );
+      // Image removed MUST delete old
+      expect(
+        CloudinaryStorageService.shouldDeleteReplacedImage(oldV1, null),
+        isTrue,
+      );
+      // Rollback skips deleting if it overwrote an existing member's same public_id
+      expect(
+        CloudinaryStorageService.shouldRollbackUploadedImage(newV2, oldV1),
+        isFalse,
+      );
+      expect(
+        CloudinaryStorageService.shouldRollbackUploadedImage(newV2, null),
+        isTrue,
+      );
     });
   });
 
@@ -211,8 +282,11 @@ void main() {
         return http.Response(jsonEncode({'secure_url': expectedUrl}), 200);
       });
 
+      final fakeSupabase = _FakeStorageSupabaseClient(
+        _FakeFunctionsClient()..nextError = Exception('unsigned test'),
+      );
       final service = CloudinaryStorageService(
-          mockClient, null, null, 'gepiphg3', 'Lions_gym');
+          mockClient, null, fakeSupabase, 'gepiphg3', 'Lions_gym');
       final result = await service.uploadMemberImage(largeFile, 'user-uuid-42');
 
       expect(result, expectedUrl);
@@ -252,6 +326,7 @@ void main() {
             'folder': 'lions_gym/members',
             'public_id': 'm-99',
             'overwrite': true,
+            'invalidate': true,
           },
         );
       final fakeSupabase = _FakeStorageSupabaseClient(fakeFunctions);
@@ -277,8 +352,20 @@ void main() {
       expect(bodyText, contains('name="signature"'));
       expect(bodyText, contains('sig-abc'));
       expect(bodyText, contains('name="overwrite"'));
+      expect(bodyText, contains('name="invalidate"'));
       expect(bodyText, contains('name="public_id"'));
       expect(bodyText, contains('m-99'));
+    });
+  });
+
+  group('CloudinaryStorageService.dispose', () {
+    test('does not close an externally injected shared http.Client', () {
+      final sharedClient = _SpyHttpClient();
+      final service = CloudinaryStorageService(sharedClient);
+
+      service.dispose();
+
+      expect(sharedClient.closed, isFalse);
     });
   });
 }

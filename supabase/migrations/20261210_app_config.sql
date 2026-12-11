@@ -30,6 +30,17 @@ CREATE POLICY "Allow authenticated update on app_config"
   USING (true)
   WITH CHECK (true);
 
+CREATE OR REPLACE FUNCTION public.set_updated_at()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  NEW.updated_at := now();
+  RETURN NEW;
+END;
+$$;
+
 DROP TRIGGER IF EXISTS trg_app_config_set_updated_at ON public.app_config;
 CREATE TRIGGER trg_app_config_set_updated_at
   BEFORE UPDATE ON public.app_config

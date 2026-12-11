@@ -12,6 +12,7 @@ import '../../../../core/storage/cloudinary_storage_service.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../../../core/utils/error_message_utils.dart';
 import '../../../whatsapp/presentation/whatsapp_sharing_service.dart';
+import '../../../whatsapp/presentation/widgets/whatsapp_icon.dart';
 import '../../domain/member.dart';
 import '../../domain/membership_history.dart';
 import '../../../plans/presentation/providers/plan_providers.dart';
@@ -376,6 +377,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                           builder: (_) => RenewalScreen(member: member),
                         ),
                       );
+                      if (!mounted) return;
                       if (result == true) {
                         _refreshHistory();
                       }
@@ -416,7 +418,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                   onPressed: () => ref
                       .read(whatsAppSharingServiceProvider)
                       .sendWhatsApp(context, member),
-                  icon: Icon(Icons.chat, color: AppTheme.primary, size: 18.w),
+                  icon: WhatsAppIcon(color: AppTheme.primary, size: 18.w),
                   tooltip: 'Send WhatsApp Reminder',
                 ),
               ),
@@ -698,8 +700,9 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
     bool isLast,
   ) {
     final hasPaid = item.paymentDate != null;
-    const dotColor = AppTheme.primary;
-    const dotBg = Color(0xFF1F3A22);
+    final dotColor = hasPaid ? AppTheme.primary : AppTheme.mutedText;
+    final dotBg =
+        hasPaid ? const Color(0xFF1F3A22) : AppTheme.surfaceContainerHighest;
 
     return IntrinsicHeight(
       child: Row(
@@ -764,7 +767,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                           borderRadius: BorderRadius.circular(2.w),
                         ),
                         child: Text(
-                          'PAID',
+                          hasPaid ? 'PAID' : 'UNPAID',
                           style: GoogleFonts.jetBrainsMono(
                             fontSize: 9.sp,
                             fontWeight: FontWeight.bold,
@@ -906,9 +909,13 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                             if (mounted &&
                                 member.imageUrl != null &&
                                 member.imageUrl!.contains('cloudinary.com')) {
-                              await ref
-                                  .read(cloudinaryStorageServiceProvider)
-                                  .deleteImageByUrl(member.imageUrl!);
+                              try {
+                                await ref
+                                    .read(cloudinaryStorageServiceProvider)
+                                    .deleteImageByUrl(member.imageUrl!);
+                              } catch (_) {
+                                // Best-effort image cleanup; member is already deleted.
+                              }
                             }
                             if (dialogContext.mounted) {
                               Navigator.pop(dialogContext);

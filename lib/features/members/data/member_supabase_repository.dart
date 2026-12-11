@@ -27,6 +27,7 @@ class MemberSupabaseRepository implements MemberRepository {
             .from(_tableName)
             .select(_listColumns)
             .order('created_at', ascending: false)
+            .order('id', ascending: true)
             .range(from, from + pageSize - 1);
 
         final page = (response as List)
@@ -244,7 +245,7 @@ class MemberSupabaseRepository implements MemberRepository {
             'renew_member RPC not found (PGRST202); falling back to 2-step update',
           );
         }
-      } else if (!recordHistory) {
+      } else {
         try {
           final startDate = member.joiningDate ?? member.admissionDate;
           final rpcResponse = await _client.rpc(
@@ -281,6 +282,12 @@ class MemberSupabaseRepository implements MemberRepository {
         }
       }
 
+      final previousRow = await _client
+          .from(_tableName)
+          .select()
+          .eq('id', member.id)
+          .maybeSingle();
+
       final payload = member.toSupabase();
 
       final response = await _client
@@ -307,6 +314,7 @@ class MemberSupabaseRepository implements MemberRepository {
           planId: updated.planId,
         ));
         if (historyResult.isFailure) {
+          await _rollbackMemberUpdate(member.id, previousRow);
           return Result.failure(
             historyResult.failureOrNull ??
                 const Failure(message: 'Failed to record renewal membership history'),
@@ -316,6 +324,7 @@ class MemberSupabaseRepository implements MemberRepository {
         final syncResult =
             await _syncLatestMembershipHistory(updated, planName: planName);
         if (syncResult.isFailure) {
+          await _rollbackMemberUpdate(member.id, previousRow);
           return Result.failure(syncResult.failureOrNull!);
         }
       }
@@ -341,6 +350,29 @@ class MemberSupabaseRepository implements MemberRepository {
     }
   }
 
+  Future<void> _rollbackMemberUpdate(
+    String memberId,
+    Map<String, dynamic>? previousRow,
+  ) async {
+    if (previousRow == null) return;
+    try {
+      final restorePayload = Map<String, dynamic>.from(previousRow)
+        ..remove('id')
+        ..remove('created_at')
+        ..remove('updated_at');
+      await _client
+          .from(_tableName)
+          .update(restorePayload)
+          .eq('id', memberId);
+    } catch (rollbackErr) {
+      Logger.w(
+        'SupabaseRepo',
+        'Failed compensating rollback for member $memberId',
+        rollbackErr,
+      );
+    }
+  }
+
   @override
   Future<Result<List<MembershipHistory>>> fetchMembershipHistory(
     String memberId,
@@ -351,7 +383,8 @@ class MemberSupabaseRepository implements MemberRepository {
           .select()
           .eq('member_id', memberId)
           .order('start_date', ascending: false)
-          .order('created_at', ascending: false);
+          .order('created_at', ascending: false)
+          .limit(200);
 
       final historyList = (response as List)
           .map((json) =>
@@ -498,11 +531,17 @@ class MemberSupabaseRepository implements MemberRepository {
       final withSrNo = dedupedWithSrNo.values.toList();
       final combined = [...withSrNo, ...withoutSrNo];
 
+      const batchSize = 100;
+
       try {
-        await _client.rpc(
-          'bulk_upsert_members',
-          params: {'p_members': combined},
-        );
+        for (var i = 0; i < combined.length; i += batchSize) {
+          final end =
+              (i + batchSize < combined.length) ? i + batchSize : combined.length;
+          await _client.rpc(
+            'bulk_upsert_members',
+            params: {'p_members': combined.sublist(i, end)},
+          );
+        }
         Logger.i(
           'SupabaseRepo',
           'Bulk upserted ${combined.length} members via RPC',
@@ -520,7 +559,6 @@ class MemberSupabaseRepository implements MemberRepository {
         );
       }
 
-      const batchSize = 100;
       for (var i = 0; i < withSrNo.length; i += batchSize) {
         final end =
             (i + batchSize < withSrNo.length) ? i + batchSize : withSrNo.length;

@@ -2,6 +2,7 @@ import 'package:classes/core/config/app_theme.dart';
 import 'package:classes/features/members/domain/member.dart';
 import 'package:classes/features/members/presentation/widgets/member_card.dart';
 import 'package:classes/features/members/presentation/widgets/status_badge.dart';
+import 'package:classes/features/whatsapp/presentation/widgets/whatsapp_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -118,7 +119,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final whatsAppIcon = find.byIcon(Icons.chat_bubble_outline_rounded);
+      final whatsAppIcon = find.byType(WhatsAppIcon);
       expect(whatsAppIcon, findsOneWidget);
 
       await tester.tap(whatsAppIcon);

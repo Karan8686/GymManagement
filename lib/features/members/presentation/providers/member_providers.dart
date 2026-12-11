@@ -130,9 +130,10 @@ final filteredHomeMembersProvider = Provider<AsyncValue<List<Member>>>((ref) {
         ? List<Member>.from(members)
         : members.where((m) => _matchesQuery(m, query)).toList();
 
+    final now = DateTime.now();
     filtered.sort((a, b) {
-      final aDays = a.daysUntilExpiry ?? -999999;
-      final bDays = b.daysUntilExpiry ?? -999999;
+      final aDays = a.daysUntilExpiryAt(now) ?? -999999;
+      final bDays = b.daysUntilExpiryAt(now) ?? -999999;
       return bDays.compareTo(aDays);
     });
 
@@ -162,7 +163,8 @@ final expiredMembersProvider = Provider<AsyncValue<List<Member>>>((ref) {
           .toList();
     }
 
-    list.sort((a, b) => b.daysExpired.compareTo(a.daysExpired));
+    final now = DateTime.now();
+    list.sort((a, b) => b.daysExpiredAt(now).compareTo(a.daysExpiredAt(now)));
     return list;
   });
 });
@@ -181,7 +183,8 @@ final inactiveMembersProvider = Provider<AsyncValue<List<Member>>>((ref) {
       list = list.where((m) => _matchesQuery(m, query)).toList();
     }
 
-    list.sort((a, b) => b.daysExpired.compareTo(a.daysExpired));
+    final now = DateTime.now();
+    list.sort((a, b) => b.daysExpiredAt(now).compareTo(a.daysExpiredAt(now)));
     return list;
   });
 });
@@ -199,7 +202,7 @@ final memberByIdProvider = Provider.family<Member?, String>((ref, id) {
 /// Fetches full [Member] details (including `raw_data`) by [id], falling back
 /// to the cached [memberByIdProvider] entry if the network request fails.
 final memberDetailProvider =
-    FutureProvider.family<Member?, String>((ref, id) async {
+    FutureProvider.autoDispose.family<Member?, String>((ref, id) async {
   final repository = ref.watch(memberRepositoryProvider);
   final result = await repository.fetchMemberById(id);
   return result.when(
@@ -209,8 +212,8 @@ final memberDetailProvider =
 });
 
 /// Fetches membership history for a given member [memberId].
-final membershipHistoryProvider =
-    FutureProvider.family<List<MembershipHistory>, String>((ref, memberId) async {
+final membershipHistoryProvider = FutureProvider.autoDispose
+    .family<List<MembershipHistory>, String>((ref, memberId) async {
   final repository = ref.watch(memberRepositoryProvider);
   final result = await repository.fetchMembershipHistory(memberId);
   return result.when(

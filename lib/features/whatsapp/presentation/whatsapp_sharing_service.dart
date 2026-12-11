@@ -52,7 +52,9 @@ class WhatsAppSharingService {
           message: message,
         );
         if (result.ok) {
-          onAutoSendSuccess?.call();
+          if (context.mounted) {
+            onAutoSendSuccess?.call();
+          }
           await Fluttertoast.showToast(
             msg: 'WhatsApp reminder sent to ${member.name}',
             gravity: ToastGravity.BOTTOM,
@@ -139,10 +141,20 @@ class WhatsAppSharingService {
       queryParameters: {'body': message},
     );
 
-    if (await canLaunchUrl(smsUri)) {
-      await launchUrl(smsUri);
-    } else if (context.mounted) {
-      _showSnackBar(context, 'SMS app not found', isError: true);
+    try {
+      if (await canLaunchUrl(smsUri)) {
+        final launched = await launchUrl(smsUri);
+        if (!launched && context.mounted) {
+          _showSnackBar(context, 'Could not open SMS app', isError: true);
+        }
+      } else if (context.mounted) {
+        _showSnackBar(context, 'SMS app not found', isError: true);
+      }
+    } catch (e) {
+      Logger.e('WhatsAppSharingService', 'Error opening SMS app', e);
+      if (context.mounted) {
+        _showSnackBar(context, 'Could not open SMS app', isError: true);
+      }
     }
   }
 

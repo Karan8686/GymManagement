@@ -71,11 +71,16 @@ class _MainShellState extends State<MainShell>
         _jumpFadeController.forward(from: 0.0);
       }
     } else {
-      _pageController.animateToPage(
-        index,
-        duration: AppMotion.duration(context, AppMotion.route),
-        curve: AppMotion.standardCurve,
-      );
+      final routeDuration = AppMotion.duration(context, AppMotion.route);
+      if (routeDuration == Duration.zero) {
+        _pageController.jumpToPage(index);
+      } else {
+        _pageController.animateToPage(
+          index,
+          duration: routeDuration,
+          curve: AppMotion.standardCurve,
+        );
+      }
     }
   }
 

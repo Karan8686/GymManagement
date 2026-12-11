@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:classes/core/config/app_config_service.dart';
+import 'package:classes/core/supabase/supabase_client_provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -130,6 +132,55 @@ void main() {
       expect(config.cloudinaryCloudName, 'cached-cloud');
       expect(config.cloudinaryUploadPreset, 'cached-preset');
       expect(config.whatsappBackendUrl, 'https://cached.example.com');
+    });
+
+    test('appConfigProvider notifies watchers when background refresh updates config',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        AppConfigService.cacheKey: jsonEncode(const AppConfig(
+          cloudinaryCloudName: 'cached-cloud',
+          cloudinaryUploadPreset: 'cached-preset',
+          whatsappBackendUrl: 'https://cached.example.com',
+        ).toJson()),
+      });
+
+      final client = _FakeConfigSupabaseClient()
+        ..rows = [
+          {'key': 'cloudinary_cloud_name', 'value': 'fresh-cloud'},
+          {'key': 'cloudinary_upload_preset', 'value': 'fresh-preset'},
+          {'key': 'whatsapp_backend_url', 'value': 'https://fresh.example.com'},
+          {'key': 'default_sheet_url', 'value': 'https://fresh-sheet.example.com'},
+        ];
+
+      final container = ProviderContainer(
+        overrides: [
+          supabaseClientProvider.overrideWithValue(client),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final emitted = <AppConfig>[];
+      container.listen<AsyncValue<AppConfig>>(
+        appConfigProvider,
+        (_, next) {
+          if (next.hasValue) {
+            emitted.add(next.requireValue);
+          }
+        },
+        fireImmediately: true,
+      );
+
+      final initial = await container.read(appConfigProvider.future);
+      expect(initial.cloudinaryCloudName, 'cached-cloud');
+
+      // Allow background refreshConfig() microtasks/async work to complete.
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      final updated = await container.read(appConfigProvider.future);
+      expect(updated.cloudinaryCloudName, 'fresh-cloud');
+      expect(updated.whatsappBackendUrl, 'https://fresh.example.com');
+      expect(emitted.map((c) => c.cloudinaryCloudName),
+          containsAllInOrder(['cached-cloud', 'fresh-cloud']));
     });
   });
 }

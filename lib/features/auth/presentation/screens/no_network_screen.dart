@@ -20,7 +20,7 @@ class NoNetworkScreen extends StatelessWidget {
               padding: EdgeInsets.all(24.w),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight - 48.w,
+                  minHeight: (constraints.maxHeight - 48.w).clamp(0.0, double.infinity),
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,

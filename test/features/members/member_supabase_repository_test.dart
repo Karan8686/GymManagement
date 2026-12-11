@@ -19,6 +19,16 @@ class _FakePostgrestTransformBuilder extends Fake
   _FakePostgrestTransformBuilder(this._result);
 
   @override
+  PostgrestTransformBuilder<PostgrestList> order(
+    String column, {
+    bool ascending = false,
+    bool nullsFirst = false,
+    String? referencedTable,
+  }) {
+    return this;
+  }
+
+  @override
   PostgrestTransformBuilder<PostgrestList> range(
     int from,
     int to, {

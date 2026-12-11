@@ -165,5 +165,41 @@ void main() {
       expect(members.first.name, 'Riya');
       expect(members.first.membershipFees, 800.0);
     });
+
+    test('parses currency symbols and commas in plan fee columns', () {
+      const csv = 'Sr_No,Name,Phone_No,Weight_Month\n'
+          '1,Karan,9876543210,"₹1,200"\n'
+          '2,Neha,9876543211,"Rs. 1,500.50"\n'
+          '3,Vikram,9876543212,-500\n';
+
+      final rows = CsvImporter.parseCsv(csv);
+      final members = CsvImporter.csvRowsToMembers(rows);
+
+      expect(members, hasLength(3));
+      expect(members[0].membershipFees, 1200.0);
+      expect(members[1].membershipFees, 1500.5);
+      expect(members[2].membershipFees, 0.0);
+    });
+  });
+
+  group('CsvImporter.deduplicateMembers', () {
+    test('preserves relative order of rows without srNo and keeps latest', () {
+      final members = [
+        const Member(id: '1', srNo: '10', name: 'A Old', contactNumber: '111', membershipFees: 600),
+        const Member(id: '2', srNo: '', name: 'NoSr First', contactNumber: '', membershipFees: 600),
+        const Member(id: '3', srNo: '20', name: 'B', contactNumber: '222', membershipFees: 600),
+        const Member(id: '4', srNo: '', name: 'NoSr Phone', contactNumber: '999', membershipFees: 600),
+        const Member(id: '5', srNo: '10', name: 'A New', contactNumber: '111', membershipFees: 600),
+        const Member(id: '6', srNo: '', name: 'NoSr Phone', contactNumber: '999', membershipFees: 600),
+        const Member(id: '7', srNo: '', name: 'NoSr Last', contactNumber: '', membershipFees: 600),
+      ];
+
+      final deduped = CsvImporter.deduplicateMembers(members);
+
+      expect(
+        deduped.map((m) => m.id).toList(),
+        ['2', '3', '5', '6', '7'],
+      );
+    });
   });
 }

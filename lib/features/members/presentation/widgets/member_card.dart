@@ -8,6 +8,7 @@ import '../../../../core/config/app_theme.dart';
 import '../../../../core/config/gym_plans.dart';
 import '../../../../core/storage/cloudinary_storage_service.dart';
 import '../../../whatsapp/presentation/whatsapp_sharing_service.dart';
+import '../../../whatsapp/presentation/widgets/whatsapp_icon.dart';
 import '../../domain/member.dart';
 import 'status_badge.dart';
 
@@ -343,10 +344,11 @@ class _WhatsAppButton extends StatelessWidget {
                   width: 1,
                 ),
               ),
-              child: Icon(
-                Icons.chat_bubble_outline_rounded,
-                size: 16.w,
-                color: AppTheme.primary,
+              child: Center(
+                child: WhatsAppIcon(
+                  size: 16.w,
+                  color: AppTheme.primary,
+                ),
               ),
             ),
           ),

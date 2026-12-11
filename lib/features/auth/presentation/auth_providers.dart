@@ -49,8 +49,13 @@ class AuthController extends AsyncNotifier<void> {
 
   Future<void> signOut() async {
     state = const AsyncValue.loading();
-    state = await AsyncValue.guard(() async {
+    final nextState = await AsyncValue.guard(() async {
       await _authService.signOut();
     });
+    if (nextState.hasError) {
+      state = const AsyncValue.data(null);
+      Error.throwWithStackTrace(nextState.error!, nextState.stackTrace!);
+    }
+    state = nextState;
   }
 }

@@ -22,6 +22,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
   final TextEditingController _urlController = TextEditingController();
   final TextEditingController _csvTextController = TextEditingController();
   bool _prefilledDefaultUrl = false;
+  ProviderSubscription<AsyncValue<AppConfig>>? _appConfigSub;
 
   bool _isImporting = false;
   int _currentProgress = 0;
@@ -29,13 +30,33 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
   String _statusMessage = '';
 
   @override
+  void initState() {
+    super.initState();
+    _appConfigSub = ref.listenManual<AsyncValue<AppConfig>>(
+      appConfigProvider,
+      (_, next) {
+        final url = next.valueOrNull?.defaultSheetExportUrl ?? '';
+        if (!_prefilledDefaultUrl &&
+            _urlController.text.isEmpty &&
+            url.isNotEmpty) {
+          _prefilledDefaultUrl = true;
+          _urlController.text = url;
+        }
+      },
+      fireImmediately: true,
+    );
+  }
+
+  @override
   void dispose() {
+    _appConfigSub?.close();
     _urlController.dispose();
     _csvTextController.dispose();
     super.dispose();
   }
 
   Future<void> _startImportFromUrl(String url) async {
+    if (_isImporting) return;
     if (url.trim().isEmpty) {
       await Fluttertoast.showToast(msg: 'Please enter a valid Google Sheet URL');
       return;
@@ -66,13 +87,11 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
 
       if (mounted) {
         ref.invalidate(memberListProvider);
-
-        await Fluttertoast.showToast(msg: 'Successfully imported $count members!');
-        if (!mounted) return;
         setState(() {
           _isImporting = false;
           _statusMessage = 'Completed! Imported $count members into Supabase.';
         });
+        await Fluttertoast.showToast(msg: 'Successfully imported $count members!');
       }
     } catch (e) {
       if (mounted) {
@@ -83,10 +102,15 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
         });
         await Fluttertoast.showToast(msg: 'Import failed: $msg');
       }
+    } finally {
+      if (mounted && _isImporting) {
+        setState(() => _isImporting = false);
+      }
     }
   }
 
   Future<void> _startImportFromText() async {
+    if (_isImporting) return;
     final csvText = _csvTextController.text.trim();
     if (csvText.isEmpty) {
       await Fluttertoast.showToast(msg: 'Please paste CSV content');
@@ -118,13 +142,11 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
 
       if (mounted) {
         ref.invalidate(memberListProvider);
-
-        await Fluttertoast.showToast(msg: 'Successfully imported $count members!');
-        if (!mounted) return;
         setState(() {
           _isImporting = false;
           _statusMessage = 'Completed! Imported $count members into Supabase.';
         });
+        await Fluttertoast.showToast(msg: 'Successfully imported $count members!');
       }
     } catch (e) {
       if (mounted) {
@@ -135,6 +157,10 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
         });
         await Fluttertoast.showToast(msg: 'Import failed: $msg');
       }
+    } finally {
+      if (mounted && _isImporting) {
+        setState(() => _isImporting = false);
+      }
     }
   }
 
@@ -142,12 +168,6 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
   Widget build(BuildContext context) {
     final defaultSheetUrl =
         ref.watch(appConfigProvider).valueOrNull?.defaultSheetExportUrl ?? '';
-    if (!_prefilledDefaultUrl &&
-        _urlController.text.isEmpty &&
-        defaultSheetUrl.isNotEmpty) {
-      _prefilledDefaultUrl = true;
-      _urlController.text = defaultSheetUrl;
-    }
     final double progress =
         (_totalCount > 0) ? (_currentProgress / _totalCount) : 0.0;
 
@@ -249,7 +269,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                       child: ElevatedButton.icon(
                         onPressed: _isImporting
                             ? null
-                            : () => _startImportFromUrl(_urlController.text),
+                            : () => _startImportFromUrl(defaultSheetUrl),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppTheme.primary,
                           foregroundColor: AppTheme.onPrimary,

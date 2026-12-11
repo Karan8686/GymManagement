@@ -51,6 +51,24 @@ class AppConfig {
       'defaultSheetExportUrl': defaultSheetExportUrl,
     };
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is AppConfig &&
+        other.cloudinaryCloudName == cloudinaryCloudName &&
+        other.cloudinaryUploadPreset == cloudinaryUploadPreset &&
+        other.whatsappBackendUrl == whatsappBackendUrl &&
+        other.defaultSheetExportUrl == defaultSheetExportUrl;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        cloudinaryCloudName,
+        cloudinaryUploadPreset,
+        whatsappBackendUrl,
+        defaultSheetExportUrl,
+      );
 }
 
 /// Service that loads runtime configuration from Supabase `public.app_config`
@@ -106,8 +124,7 @@ class AppConfigService {
     }
   }
 
-  Future<AppConfig> fetchConfig() async {
-    final cached = await _readCache();
+  Future<AppConfig?> refreshConfig() async {
     try {
       final rows = await _client
           .from(_tableName)
@@ -122,23 +139,41 @@ class AppConfigService {
         }
       }
 
-      final fresh = _mergeWithEnv(
-        AppConfig(
-          cloudinaryCloudName: map['cloudinary_cloud_name'] ?? '',
-          cloudinaryUploadPreset: map['cloudinary_upload_preset'] ?? '',
-          whatsappBackendUrl: map['whatsapp_backend_url'] ?? '',
-          defaultSheetExportUrl: map['default_sheet_url'] ?? '',
-        ),
+      final remote = AppConfig(
+        cloudinaryCloudName: map['cloudinary_cloud_name'] ?? '',
+        cloudinaryUploadPreset: map['cloudinary_upload_preset'] ?? '',
+        whatsappBackendUrl: map['whatsapp_backend_url'] ?? '',
+        defaultSheetExportUrl: map['default_sheet_url'] ?? '',
       );
-      await _writeCache(fresh);
-      return fresh;
+      await _writeCache(remote);
+      return _mergeWithEnv(remote);
     } catch (e) {
       Logger.w('AppConfig', 'Failed to load runtime config from Supabase', e);
-      if (cached != null) {
-        return _mergeWithEnv(cached);
-      }
-      return AppConfig.fromEnv();
+      return null;
     }
+  }
+
+  Future<AppConfig> fetchConfig({
+    void Function(AppConfig updated)? onBackgroundRefresh,
+  }) async {
+    final cached = await _readCache();
+    if (cached != null) {
+      final mergedCached = _mergeWithEnv(cached);
+      unawaited(
+        refreshConfig().then((fresh) {
+          if (fresh != null && fresh != mergedCached) {
+            onBackgroundRefresh?.call(fresh);
+          }
+        }),
+      );
+      return mergedCached;
+    }
+
+    final fresh = await refreshConfig();
+    if (fresh != null) {
+      return fresh;
+    }
+    return AppConfig.fromEnv();
   }
 }
 
@@ -147,6 +182,22 @@ final appConfigServiceProvider = Provider<AppConfigService>((ref) {
   return AppConfigService(client);
 });
 
+final _appConfigBackgroundUpdateProvider = StateProvider<AppConfig?>((ref) {
+  return null;
+});
+
 final appConfigProvider = FutureProvider<AppConfig>((ref) async {
-  return ref.watch(appConfigServiceProvider).fetchConfig();
+  final backgroundUpdate = ref.watch(_appConfigBackgroundUpdateProvider);
+  if (backgroundUpdate != null) {
+    return backgroundUpdate;
+  }
+  var disposed = false;
+  ref.onDispose(() => disposed = true);
+  return ref.watch(appConfigServiceProvider).fetchConfig(
+    onBackgroundRefresh: (updated) {
+      if (!disposed) {
+        ref.read(_appConfigBackgroundUpdateProvider.notifier).state = updated;
+      }
+    },
+  );
 });

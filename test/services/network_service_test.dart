@@ -7,10 +7,15 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const channel = MethodChannel('dev.fluttercommunity.plus/connectivity');
+  const statusChannel =
+      MethodChannel('dev.fluttercommunity.plus/connectivity_status');
 
-  tearDown(() {
+  tearDown(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(statusChannel, null);
+    await NetworkService().dispose();
   });
 
   group('NetworkService', () {
@@ -51,6 +56,41 @@ void main() {
 
       final service = container.read(networkServiceProvider);
       expect(service, same(NetworkService()));
+    });
+
+    test('initialize subscribes to connectivity changes without UI listeners',
+        () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'check') {
+          return 'wifi';
+        }
+        return null;
+      });
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(statusChannel, (call) async => null);
+
+      final service = NetworkService();
+      await service.initialize();
+      expect(service.isConnected, isTrue);
+
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+        statusChannel.name,
+        const StandardMethodCodec().encodeSuccessEnvelope('none'),
+        (_) {},
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(service.isConnected, isFalse);
+
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+        statusChannel.name,
+        const StandardMethodCodec().encodeSuccessEnvelope('wifi'),
+        (_) {},
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(service.isConnected, isTrue);
     });
   });
 }

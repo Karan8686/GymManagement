@@ -93,6 +93,26 @@ void main() {
       expect(find.byType(LoginScreen), findsOneWidget);
       expect(find.text('LIONS GYMS'), findsOneWidget);
     });
+
+    testWidgets('shows error state with RETRY when auth stream emits error',
+        (tester) async {
+      await tester.pumpWidget(
+        _wrapWithApp(
+          const AuthGate(),
+          overrides: [
+            authStateChangesProvider.overrideWith(
+              (ref) => Stream<AuthState>.error(Exception('Auth failure')),
+            ),
+            isAuthenticatedProvider.overrideWithValue(false),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Authentication check failed'), findsOneWidget);
+      expect(find.text('RETRY'), findsOneWidget);
+      expect(find.byType(LoginScreen), findsNothing);
+    });
   });
 
   group('NoNetworkScreen', () {

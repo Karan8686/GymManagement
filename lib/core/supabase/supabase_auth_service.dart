@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -6,7 +9,10 @@ import '../config/env.dart';
 class SupabaseAuthService {
   static const String oauthRedirectUrl = Env.oauthRedirectUrl;
 
-  final SupabaseClient _client = Supabase.instance.client;
+  final SupabaseClient _client;
+
+  SupabaseAuthService([SupabaseClient? client])
+      : _client = client ?? Supabase.instance.client;
 
   /// Sign in using Google Web OAuth via Supabase Auth (no Android SHA-1 required).
   Future<bool> signInWithGoogle() async {
@@ -15,10 +21,14 @@ class SupabaseAuthService {
         OAuthProvider.google,
         redirectTo: kIsWeb ? null : oauthRedirectUrl,
       );
-    } on AuthException catch (e) {
-      throw Exception('Supabase Auth Error: ${e.message}');
-    } catch (e) {
-      throw Exception('Google sign-in failed: $e');
+    } on AuthException {
+      rethrow;
+    } on SocketException {
+      rethrow;
+    } on TimeoutException {
+      rethrow;
+    } catch (e, st) {
+      Error.throwWithStackTrace(e, st);
     }
   }
 
@@ -31,10 +41,14 @@ class SupabaseAuthService {
   Future<void> signOut() async {
     try {
       await _client.auth.signOut();
-    } on AuthException catch (e) {
-      throw Exception('Supabase Sign-Out Error: ${e.message}');
-    } catch (e) {
-      throw Exception('Sign-out failed: $e');
+    } on AuthException {
+      rethrow;
+    } on SocketException {
+      rethrow;
+    } on TimeoutException {
+      rethrow;
+    } catch (e, st) {
+      Error.throwWithStackTrace(e, st);
     }
   }
 }

@@ -86,7 +86,7 @@ abstract final class GymDateUtils {
     // 3. Excel serial number (days since 1899-12-30)
     final serial = int.tryParse(dateStr);
     if (serial != null && serial > 0 && serial < 100000) {
-      return DateTime(1899, 12, 30).add(Duration(days: serial));
+      return DateTime(1899, 12, 30 + serial);
     }
 
     return null;

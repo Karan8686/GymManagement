@@ -22,12 +22,15 @@ final whatsappBackendServiceProvider = Provider<WhatsAppBackendService>((ref) {
 /// Persisted toggle for "Use Baileys Auto-Send" (defaults to `false`).
 class BaileysAutoSendNotifier extends AsyncNotifier<bool> {
   bool? _pendingOverride;
+  Future<void> _writeQueue = Future<void>.value();
 
   @override
   Future<bool> build() async {
     final prefs = await SharedPreferences.getInstance();
-    if (_pendingOverride != null) {
-      return _pendingOverride!;
+    final override = _pendingOverride;
+    _pendingOverride = null;
+    if (override != null) {
+      return override;
     }
     return prefs.getBool(useBaileysAutoSendPrefKey) ?? false;
   }
@@ -35,8 +38,11 @@ class BaileysAutoSendNotifier extends AsyncNotifier<bool> {
   Future<void> setEnabled(bool enabled) async {
     _pendingOverride = enabled;
     state = AsyncData(enabled);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(useBaileysAutoSendPrefKey, enabled);
+    _writeQueue = _writeQueue.then((_) async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(useBaileysAutoSendPrefKey, enabled);
+    });
+    await _writeQueue;
   }
 }
 
@@ -81,14 +87,22 @@ class BulkSendController extends AsyncNotifier<BulkSendStatus> {
   static const int _maxConsecutivePollErrors = 5;
   Timer? _pollTimer;
   int _consecutiveErrors = 0;
+  bool _disposed = false;
+  bool _isPollingRequest = false;
 
   WhatsAppBackendService get _service => ref.read(whatsappBackendServiceProvider);
 
   @override
   Future<BulkSendStatus> build() async {
-    ref.onDispose(_stopPolling);
+    _disposed = false;
+    final service = ref.watch(whatsappBackendServiceProvider);
+    ref.onDispose(() {
+      _disposed = true;
+      _stopPolling();
+    });
     try {
-      final status = await _service.getBulkStatus();
+      final status = await service.getBulkStatus();
+      if (_disposed) return status;
       if (status.running) {
         _startPolling();
       }
@@ -104,6 +118,7 @@ class BulkSendController extends AsyncNotifier<BulkSendStatus> {
   }
 
   void _startPolling() {
+    if (_disposed) return;
     _consecutiveErrors = 0;
     _pollTimer?.cancel();
     _pollTimer = Timer.periodic(_pollInterval, (_) => _poll());
@@ -115,9 +130,12 @@ class BulkSendController extends AsyncNotifier<BulkSendStatus> {
   }
 
   Future<void> _poll() async {
+    if (_disposed || _isPollingRequest) return;
+    _isPollingRequest = true;
     try {
       final prev = state.valueOrNull;
       final status = await _service.getBulkStatus();
+      if (_disposed) return;
       _consecutiveErrors = 0;
       state = AsyncData(status);
 
@@ -133,6 +151,7 @@ class BulkSendController extends AsyncNotifier<BulkSendStatus> {
         ref.invalidate(whatsappLogsProvider);
       }
     } on WhatsAppBackendException catch (e, st) {
+      if (_disposed) return;
       _consecutiveErrors++;
       if (e.statusCode == 401 ||
           e.statusCode == 403 ||
@@ -141,16 +160,20 @@ class BulkSendController extends AsyncNotifier<BulkSendStatus> {
         state = AsyncError(e, st);
       }
     } catch (e, st) {
+      if (_disposed) return;
       _consecutiveErrors++;
       if (_consecutiveErrors >= _maxConsecutivePollErrors) {
         _stopPolling();
         state = AsyncError(e, st);
       }
+    } finally {
+      _isPollingRequest = false;
     }
   }
 
   Future<BulkSendStatus> startBulk(List<String> memberIds) async {
     final status = await _service.startBulkSend(memberIds);
+    if (_disposed) return status;
     state = AsyncData(status);
     ref.invalidate(sentMemberDueKeysProvider);
     if (status.running) {
@@ -163,6 +186,7 @@ class BulkSendController extends AsyncNotifier<BulkSendStatus> {
 
   Future<void> resetSent({List<String>? memberIds}) async {
     await _service.resetSentStatus(memberIds: memberIds);
+    if (_disposed) return;
     ref.invalidate(sentMemberDueKeysProvider);
     ref.invalidate(whatsappLogsProvider);
   }

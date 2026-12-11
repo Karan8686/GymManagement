@@ -8,6 +8,7 @@ import '../../../../core/config/app_motion.dart';
 import '../../../../core/config/app_theme.dart';
 import '../../../../core/utils/error_message_utils.dart';
 import '../../../../services/network_service.dart';
+import '../../../../utils/logger.dart';
 import '../auth_providers.dart';
 import 'no_network_screen.dart';
 
@@ -27,11 +28,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.initState();
     _checkNetworkStatus();
     _networkSubscription =
-        ref.read(networkServiceProvider).connectionStatus.listen((connected) {
-      if (mounted) {
-        setState(() => _isNetworkConnected = connected);
-      }
-    });
+        ref.read(networkServiceProvider).connectionStatus.listen(
+      (connected) {
+        if (mounted) {
+          setState(() => _isNetworkConnected = connected);
+        }
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        Logger.w('LoginScreen', 'Network status stream error', error);
+      },
+    );
   }
 
   @override
@@ -55,9 +61,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authControllerProvider);
+    final authChanges = ref.watch(authStateChangesProvider);
     final isLoading = authState.isLoading;
-    final errorMessage = authState.hasError
-        ? friendlyErrorMessage(authState.error!, tag: 'LoginScreen')
+    final rawError = authState.hasError
+        ? authState.error!
+        : (authChanges.hasError ? authChanges.error! : null);
+    final errorMessage = rawError != null
+        ? friendlyErrorMessage(rawError, tag: 'LoginScreen')
         : null;
 
     final Widget screen = !_isNetworkConnected

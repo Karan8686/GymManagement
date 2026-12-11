@@ -9,6 +9,7 @@ import '../utils/logger.dart';
 class AuditService {
   static const String _auditKey = 'audit_log';
   static const int _maxEntries = 500;
+  static Future<void> _localWriteQueue = Future<void>.value();
 
   static String? _currentUserId([SupabaseClient? client]) {
     try {
@@ -25,35 +26,40 @@ class AuditService {
     SupabaseClient? client,
   }) async {
     final userId = _currentUserId(client);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final existing = prefs.getStringList(_auditKey) ?? [];
+    await (_localWriteQueue = _localWriteQueue.catchError((_) {}).then((_) async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final existing = prefs.getStringList(_auditKey) ?? [];
 
-      final entry = jsonEncode({
-        'action': action,
-        'details': details,
-        if (userId != null) 'user_id': userId,
-        'timestamp': DateTime.now().toIso8601String(),
-      });
+        final entry = jsonEncode({
+          'action': action,
+          'details': details,
+          if (userId != null) 'user_id': userId,
+          'timestamp': DateTime.now().toIso8601String(),
+        });
 
-      existing.insert(0, entry); // newest first
+        existing.insert(0, entry); // newest first
 
-      if (existing.length > _maxEntries) {
-        existing.removeRange(_maxEntries, existing.length);
+        if (existing.length > _maxEntries) {
+          existing.removeRange(_maxEntries, existing.length);
+        }
+
+        await prefs.setStringList(_auditKey, existing);
+        Logger.i('Audit', '📋 $action: $details');
+      } catch (e) {
+        Logger.e('Audit', 'Failed to write local audit log', e);
       }
-
-      await prefs.setStringList(_auditKey, existing);
-      Logger.i('Audit', '📋 $action: $details');
-    } catch (e) {
-      Logger.e('Audit', 'Failed to write local audit log', e);
-    }
+    }));
 
     if (userId != null) {
       try {
-        await (client ?? Supabase.instance.client).from('audit_logs').insert({
-          'action': action,
-          'details': details,
-        });
+        await (client ?? Supabase.instance.client).rpc(
+          'log_audit_event',
+          params: {
+            'p_action': action,
+            'p_details': details,
+          },
+        );
       } catch (e) {
         Logger.w('Audit', 'Failed to persist audit log to Supabase', e);
       }
@@ -78,7 +84,12 @@ class AuditService {
 
   /// Get total number of locally logged entries.
   static Future<int> getLogCount() async {
-    final prefs = await SharedPreferences.getInstance();
-    return (prefs.getStringList(_auditKey) ?? []).length;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return (prefs.getStringList(_auditKey) ?? []).length;
+    } catch (e) {
+      Logger.e('Audit', 'Failed to read audit log count', e);
+      return 0;
+    }
   }
 }

@@ -41,11 +41,11 @@ class Member {
     this.rawData = const {},
   });
 
-  /// Days remaining until [membershipExpiryDate] (negative when expired, null if unset).
-  int? get daysUntilExpiry {
+  /// Days remaining until [membershipExpiryDate] relative to [now]
+  /// (negative when expired, null if unset).
+  int? daysUntilExpiryAt(DateTime now) {
     final expiry = membershipExpiryDate;
     if (expiry == null) return null;
-    final now = DateTime.now();
     final localExpiry = expiry.toLocal();
     final today = DateTime.utc(now.year, now.month, now.day);
     final expiryDay =
@@ -53,12 +53,19 @@ class Member {
     return expiryDay.difference(today).inDays;
   }
 
-  /// Number of days since [membershipExpiryDate] passed (0 if active or unset).
-  int get daysExpired {
-    final until = daysUntilExpiry;
+  /// Days remaining until [membershipExpiryDate] (negative when expired, null if unset).
+  int? get daysUntilExpiry => daysUntilExpiryAt(DateTime.now());
+
+  /// Number of days since [membershipExpiryDate] passed relative to [now]
+  /// (0 if active or unset).
+  int daysExpiredAt(DateTime now) {
+    final until = daysUntilExpiryAt(now);
     if (until == null || until >= 0) return 0;
     return -until;
   }
+
+  /// Number of days since [membershipExpiryDate] passed (0 if active or unset).
+  int get daysExpired => daysExpiredAt(DateTime.now());
 
   /// Current membership status derived from [daysUntilExpiry].
   MemberStatus get status {
@@ -112,7 +119,7 @@ class Member {
         json['end_date'] ?? json['due_date'],
       ),
       paymentDate: GymDateUtils.parseDate(json['payment_date']),
-      imageUrl: _preprocessImageUrl(rawImage),
+      imageUrl: _normalizeImageUrl(rawImage),
       planId: json['plan_id']?.toString(),
       rawData: Map<String, dynamic>.unmodifiable(rawDataMap),
     );
@@ -170,29 +177,10 @@ class Member {
     );
   }
 
-  static String? _preprocessImageUrl(String? rawValue) {
+  static String? _normalizeImageUrl(String? rawValue) {
     final raw = rawValue?.trim();
     if (raw == null || raw.isEmpty) return null;
-
-    final fileId = _extractDriveFileId(raw);
-    if (fileId != null) {
-      return 'https://lh3.googleusercontent.com/d/$fileId';
-    }
     return raw;
-  }
-
-  static final List<RegExp> _drivePatterns = [
-    RegExp(r'drive\.google\.com/uc\?.*id=([a-zA-Z0-9_-]+)'),
-    RegExp(r'drive\.google\.com/file/d/([a-zA-Z0-9_-]+)'),
-    RegExp(r'drive\.google\.com/thumbnail\?.*id=([a-zA-Z0-9_-]+)'),
-  ];
-
-  static String? _extractDriveFileId(String url) {
-    for (final p in _drivePatterns) {
-      final match = p.firstMatch(url);
-      if (match != null) return match.group(1);
-    }
-    return null;
   }
 
   @override
@@ -200,11 +188,36 @@ class Member {
       identical(this, other) ||
       other is Member &&
           runtimeType == other.runtimeType &&
-          id.isNotEmpty &&
-          id == other.id;
+          id == other.id &&
+          srNo == other.srNo &&
+          name == other.name &&
+          contactNumber == other.contactNumber &&
+          membershipFees == other.membershipFees &&
+          admissionDate == other.admissionDate &&
+          joiningDate == other.joiningDate &&
+          membershipExpiryDate == other.membershipExpiryDate &&
+          paymentDate == other.paymentDate &&
+          imageUrl == other.imageUrl &&
+          planId == other.planId &&
+          mapEquals(rawData, other.rawData);
 
   @override
-  int get hashCode => id.isEmpty ? identityHashCode(this) : id.hashCode;
+  int get hashCode => Object.hash(
+        id,
+        srNo,
+        name,
+        contactNumber,
+        membershipFees,
+        admissionDate,
+        joiningDate,
+        membershipExpiryDate,
+        paymentDate,
+        imageUrl,
+        planId,
+        Object.hashAllUnordered(
+          rawData.entries.map((e) => Object.hash(e.key, e.value)),
+        ),
+      );
 
   @override
   String toString() {

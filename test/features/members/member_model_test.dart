@@ -9,7 +9,7 @@ void main() {
   }
 
   group('Member.fromSupabase', () {
-    test('parses complete Supabase row and preprocesses Google Drive image URL', () {
+    test('parses complete Supabase row and trims Cloudinary image URL', () {
       final json = {
         'id': 'uuid-123',
         'sr_no': '42',
@@ -20,7 +20,8 @@ void main() {
         'start_date': '15-2-2026',
         'end_date': '15-5-2026',
         'payment_date': '2026-02-15T00:00:00.000',
-        'image_url': 'https://drive.google.com/file/d/ABC_123-xyz/view?usp=sharing',
+        'image_url':
+            ' https://res.cloudinary.com/gepiphg3/image/upload/v1/lions_gym/members/uuid-123.jpg ',
         'raw_data': {'Cardio_Weight_Quarterly': '2100'},
       };
 
@@ -35,7 +36,10 @@ void main() {
       expect(member.joiningDate, DateTime(2026, 2, 15));
       expect(member.membershipExpiryDate, DateTime(2026, 5, 15));
       expect(member.paymentDate, DateTime(2026, 2, 15));
-      expect(member.imageUrl, 'https://lh3.googleusercontent.com/d/ABC_123-xyz');
+      expect(
+        member.imageUrl,
+        'https://res.cloudinary.com/gepiphg3/image/upload/v1/lions_gym/members/uuid-123.jpg',
+      );
       expect(member.activePlanName, 'Cardio + Weight Quarterly');
     });
 
@@ -43,7 +47,8 @@ void main() {
       final json = {
         'due_date': '2026-06-01',
         'raw_data': {
-          'Image': 'https://drive.google.com/uc?export=view&id=FILE999',
+          'Image':
+              'https://res.cloudinary.com/gepiphg3/image/upload/v2/lions_gym/members/file999.jpg',
         },
       };
 
@@ -55,7 +60,10 @@ void main() {
       expect(member.contactNumber, '');
       expect(member.membershipFees, 0.0);
       expect(member.membershipExpiryDate, DateTime(2026, 6, 1));
-      expect(member.imageUrl, 'https://lh3.googleusercontent.com/d/FILE999');
+      expect(
+        member.imageUrl,
+        'https://res.cloudinary.com/gepiphg3/image/upload/v2/lions_gym/members/file999.jpg',
+      );
     });
   });
 

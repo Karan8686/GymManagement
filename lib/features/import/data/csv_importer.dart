@@ -124,18 +124,26 @@ class CsvImporter {
         final val = row[c].trim();
         rawData[header] = val;
 
-        // Try extracting fee amount from plan headers if fee is 0
+        // Try extracting fee amount from plan/fee headers if fee is 0
         final lowerHeader = header.toLowerCase();
         final isDurationColumn =
             lowerHeader == 'months' || lowerHeader == 'month';
+        final isPlanOrFeeHeader = lowerHeader.contains('weight') ||
+            lowerHeader.contains('cardio') ||
+            lowerHeader.contains('fee') ||
+            lowerHeader.contains('amount') ||
+            RegExp(
+              r'^(monthly|quarterly|half[_ ]?year(ly)?|yearly)$',
+            ).hasMatch(lowerHeader);
         if (fee == 0.0 &&
             val.isNotEmpty &&
             !isDurationColumn &&
-            (lowerHeader.contains('weight') ||
-                lowerHeader.contains('cardio') ||
-                lowerHeader.contains('month') ||
-                lowerHeader.contains('year'))) {
-          final parsedFee = double.tryParse(val);
+            isPlanOrFeeHeader) {
+          final cleaned = val
+              .replaceAll(',', '')
+              .replaceAll(RegExp(r'^[^\d-]+|[^\d.]+$'), '')
+              .trim();
+          final parsedFee = double.tryParse(cleaned);
           if (parsedFee != null && parsedFee > 0) {
             fee = parsedFee;
           }
@@ -198,24 +206,53 @@ class CsvImporter {
       );
     }
 
-    final csvText = utf8.decode(response.bodyBytes);
+    final contentType = response.headers['content-type']?.toLowerCase() ?? '';
+    if (contentType.contains('text/html')) {
+      throw Exception(
+        'Google Sheet returned an HTML page instead of CSV. '
+        'Ensure the sheet is shared as "Anyone with the link can view".',
+      );
+    }
+
+    final String csvText;
+    try {
+      csvText = utf8.decode(response.bodyBytes);
+    } on FormatException {
+      throw const FormatException(
+        'Downloaded Google Sheet CSV is not valid UTF-8 text.',
+      );
+    }
     return importFromCsvString(csvText, repository, onProgress: onProgress);
   }
 
-  /// Deduplicates [members] globally by trimmed `srNo`, keeping the latest
-  /// occurrence for any non-empty `srNo` while preserving rows without `srNo`.
+  /// Deduplicates [members] globally by trimmed `srNo` (or phone+name when
+  /// `srNo` is empty and phone is non-empty), keeping the latest occurrence
+  /// while preserving relative order in place.
   static List<Member> deduplicateMembers(List<Member> members) {
-    final bySrNo = <String, Member>{};
-    final withoutSrNo = <Member>[];
-    for (final member in members) {
-      final key = member.srNo.trim();
-      if (key.isNotEmpty) {
-        bySrNo[key] = member;
+    final seenKeys = <String>{};
+    final reversedResult = <Member>[];
+
+    for (var i = members.length - 1; i >= 0; i--) {
+      final member = members[i];
+      final srKey = member.srNo.trim();
+      final String? dedupKey;
+      if (srKey.isNotEmpty) {
+        dedupKey = 'sr:$srKey';
       } else {
-        withoutSrNo.add(member);
+        final phone = member.contactNumber.trim();
+        if (phone.isNotEmpty) {
+          dedupKey = 'pn:$phone|${member.name.trim().toLowerCase()}';
+        } else {
+          dedupKey = null;
+        }
+      }
+
+      if (dedupKey == null || seenKeys.add(dedupKey)) {
+        reversedResult.add(member);
       }
     }
-    return [...bySrNo.values, ...withoutSrNo];
+
+    return reversedResult.reversed.toList();
   }
 
   /// Imports members from raw CSV text via [repository] in batches.
@@ -231,9 +268,11 @@ class CsvImporter {
     if (members.isEmpty) return 0;
 
     const batchSize = 100;
+    final totalBatches = (members.length / batchSize).ceil();
     int importedCount = 0;
 
     for (int i = 0; i < members.length; i += batchSize) {
+      final batchNumber = (i ~/ batchSize) + 1;
       final end =
           (i + batchSize < members.length) ? i + batchSize : members.length;
       final batch = members.sublist(i, end);
@@ -241,12 +280,16 @@ class CsvImporter {
       final result = await repository.bulkUpsertMembers(batch);
       if (result.isFailure) {
         final failure = result.failureOrNull;
+        final reason = failure?.message ?? 'Failed to import batch';
         Logger.e(
           'CsvImporter',
-          'Error importing batch',
+          'Batch $batchNumber/$totalBatches failed after $importedCount/${members.length} members',
           failure,
         );
-        throw Exception(failure?.message ?? 'Failed to import batch');
+        throw Exception(
+          'Import failed on batch $batchNumber/$totalBatches '
+          '($importedCount of ${members.length} members already imported): $reason',
+        );
       } else {
         importedCount += batch.length;
       }

@@ -3,6 +3,7 @@ import 'package:animations/animations.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:expressive_refresh/expressive_refresh.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -16,6 +17,7 @@ import '../../../plans/presentation/providers/plan_providers.dart';
 import '../../../whatsapp/data/whatsapp_backend_service.dart';
 import '../../../whatsapp/presentation/providers/whatsapp_providers.dart';
 import '../../../whatsapp/presentation/whatsapp_sharing_service.dart';
+import '../../../whatsapp/presentation/widgets/whatsapp_icon.dart';
 import '../../domain/expiry_range.dart';
 import '../../domain/member.dart';
 import '../providers/member_providers.dart';
@@ -44,8 +46,11 @@ class _ExpiredAnalyticsScreenState
 
   final TextEditingController _searchController = TextEditingController();
   final ValueNotifier<Set<String>> _expandedIds = ValueNotifier(<String>{});
+  final ValueNotifier<Set<String>> _selectedIds = ValueNotifier(<String>{});
   Timer? _debounceTimer;
   bool _isSearching = false;
+  bool _isSelectionMode = false;
+  bool _isSubmittingSelection = false;
   DateTime? _dismissedFinishedAt;
 
   @override
@@ -56,6 +61,7 @@ class _ExpiredAnalyticsScreenState
     _searchController.dispose();
     _debounceTimer?.cancel();
     _expandedIds.dispose();
+    _selectedIds.dispose();
     super.dispose();
   }
 
@@ -78,6 +84,15 @@ class _ExpiredAnalyticsScreenState
 
     final membersAsync = ref.watch(memberListProvider);
     final expiredAsync = ref.watch(expiredMembersProvider);
+    ref.listen<AsyncValue<List<Member>>>(expiredMembersProvider, (_, next) {
+      final visible = next.valueOrNull;
+      if (visible == null || _selectedIds.value.isEmpty) return;
+      final visibleIds = visible.map((m) => m.id).toSet();
+      final pruned = _selectedIds.value.where(visibleIds.contains).toSet();
+      if (pruned.length != _selectedIds.value.length) {
+        _selectedIds.value = pruned;
+      }
+    });
     final selectedRange =
         ref.watch(expiredRangeFilterProvider) ?? _expiryRanges.first;
     final sentMap =
@@ -85,6 +100,7 @@ class _ExpiredAnalyticsScreenState
     final bulkStatus =
         ref.watch(bulkSendStatusProvider).valueOrNull ?? const BulkSendStatus.idle();
     final plans = ref.watch(plansProvider).valueOrNull ?? GymPlans.all;
+    final filteredMembers = expiredAsync.valueOrNull ?? const <Member>[];
 
     final Widget bodyChild;
     if (membersAsync.isLoading && !membersAsync.hasValue) {
@@ -97,8 +113,6 @@ class _ExpiredAnalyticsScreenState
         ),
       );
     } else {
-      final filteredMembers = expiredAsync.valueOrNull ?? const <Member>[];
-
       bodyChild = Column(
         key: const ValueKey('expired_content'),
         children: [
@@ -272,13 +286,29 @@ class _ExpiredAnalyticsScreenState
                             padding: EdgeInsets.fromLTRB(12.w, 0, 12.w, 80.h),
                             itemCount: filteredMembers.length,
                             itemBuilder: (context, index) {
+                              final member = filteredMembers[index];
                               return RepaintBoundary(
-                                child: _buildMemberCard(
-                                  filteredMembers[index],
-                                  expandedIds,
-                                  sentMap,
-                                  plans,
-                                ),
+                                key: ValueKey(member.id),
+                                child: _isSelectionMode
+                                    ? ValueListenableBuilder<Set<String>>(
+                                        valueListenable: _selectedIds,
+                                        builder: (context, selectedIds, _) {
+                                          return _buildMemberCard(
+                                            member,
+                                            expandedIds,
+                                            selectedIds,
+                                            sentMap,
+                                            plans,
+                                          );
+                                        },
+                                      )
+                                    : _buildMemberCard(
+                                        member,
+                                        expandedIds,
+                                        const <String>{},
+                                        sentMap,
+                                        plans,
+                                      ),
                               );
                             },
                           );
@@ -291,12 +321,33 @@ class _ExpiredAnalyticsScreenState
       );
     }
 
-    return Scaffold(
-      backgroundColor: AppTheme.background,
-      appBar: _buildAppBar(),
-      body: AnimatedSwitcher(
-        duration: AppMotion.duration(context, AppMotion.medium),
-        child: bodyChild,
+    return PopScope(
+      canPop: !_isSelectionMode,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _isSelectionMode) {
+          _exitSelectionMode();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppTheme.background,
+        appBar: _buildAppBar(filteredMembers),
+        body: AnimatedSwitcher(
+          duration: AppMotion.duration(context, AppMotion.medium),
+          child: bodyChild,
+        ),
+        bottomNavigationBar: _isSelectionMode
+            ? ValueListenableBuilder<Set<String>>(
+                valueListenable: _selectedIds,
+                builder: (context, selectedIds, _) {
+                  return _buildSelectionBottomBar(
+                    filteredMembers: filteredMembers,
+                    selectedIds: selectedIds,
+                    sentMap: sentMap,
+                    bulkStatus: bulkStatus,
+                  );
+                },
+              )
+            : null,
       ),
     );
   }
@@ -345,7 +396,62 @@ class _ExpiredAnalyticsScreenState
     );
   }
 
-  PreferredSizeWidget _buildAppBar() {
+  PreferredSizeWidget _buildAppBar(List<Member> filteredMembers) {
+    if (_isSelectionMode) {
+      return PreferredSize(
+        preferredSize: Size.fromHeight(kToolbarHeight + 1.h),
+        child: ValueListenableBuilder<Set<String>>(
+          valueListenable: _selectedIds,
+          builder: (context, selectedIds, _) {
+            final eligibleIds = filteredMembers
+                .where((m) => m.contactNumber.isNotEmpty)
+                .map((m) => m.id)
+                .toSet();
+            final allEligibleSelected = eligibleIds.isNotEmpty &&
+                eligibleIds.every((id) => selectedIds.contains(id));
+
+            return AppBar(
+              leading: IconButton(
+                icon: const Icon(Icons.close_rounded, color: Colors.white),
+                tooltip: 'Cancel selection',
+                onPressed: _exitSelectionMode,
+              ),
+              title: Text(
+                '${selectedIds.length} SELECTED',
+                style: GoogleFonts.anton(letterSpacing: 1.5),
+              ),
+              centerTitle: false,
+              bottom: PreferredSize(
+                preferredSize: Size.fromHeight(1.h),
+                child: Divider(
+                  height: 1.h,
+                  thickness: 1.h,
+                  color: Colors.white.withValues(alpha: 0.05),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: eligibleIds.isEmpty
+                      ? null
+                      : () => _toggleSelectAll(eligibleIds, allEligibleSelected),
+                  child: Text(
+                    allEligibleSelected ? 'CLEAR' : 'SELECT ALL',
+                    style: GoogleFonts.jetBrainsMono(
+                      fontSize: 11.sp,
+                      fontWeight: FontWeight.bold,
+                      color: eligibleIds.isEmpty
+                          ? AppTheme.mutedText
+                          : AppTheme.primary,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+    }
+
     return AppBar(
       title: AnimatedSwitcher(
         duration: AppMotion.duration(context, AppMotion.fast),
@@ -428,6 +534,187 @@ class _ExpiredAnalyticsScreenState
     setState(() => _isSearching = false);
   }
 
+  void _enterSelectionMode(Member member) {
+    HapticFeedback.selectionClick();
+    if (member.contactNumber.isEmpty) {
+      _showNoPhoneSnackBar();
+      return;
+    }
+    setState(() {
+      _isSelectionMode = true;
+    });
+    _selectedIds.value = {..._selectedIds.value, member.id};
+  }
+
+  void _exitSelectionMode() {
+    _selectedIds.value = <String>{};
+    if (_isSelectionMode) {
+      setState(() {
+        _isSelectionMode = false;
+        _isSubmittingSelection = false;
+      });
+    }
+  }
+
+  void _toggleSelectMember(Member member) {
+    if (member.contactNumber.isEmpty) {
+      _showNoPhoneSnackBar();
+      return;
+    }
+    final next = {..._selectedIds.value};
+    if (next.contains(member.id)) {
+      next.remove(member.id);
+    } else {
+      next.add(member.id);
+    }
+    _selectedIds.value = next;
+  }
+
+  void _toggleSelectAll(Set<String> eligibleIds, bool allSelected) {
+    final next = {..._selectedIds.value};
+    if (allSelected) {
+      next.removeAll(eligibleIds);
+    } else {
+      next.addAll(eligibleIds);
+    }
+    _selectedIds.value = next;
+  }
+
+  void _showNoPhoneSnackBar() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Member has no phone number',
+          style: TextStyle(fontSize: 13.sp, color: Colors.white),
+        ),
+        backgroundColor: AppTheme.surfaceContainer,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _sendSelectedBulk(List<String> memberIds) async {
+    if (memberIds.isEmpty || _isSubmittingSelection) return;
+    setState(() => _isSubmittingSelection = true);
+    try {
+      await ref.read(bulkSendStatusProvider.notifier).startBulk(memberIds);
+      if (!mounted) return;
+      _exitSelectionMode();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSubmittingSelection = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(e, tag: 'BulkSendSelection'),
+            style: const TextStyle(color: Colors.white),
+          ),
+          backgroundColor: Colors.red.shade700,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  Widget _buildSelectionBottomBar({
+    required List<Member> filteredMembers,
+    required Set<String> selectedIds,
+    required Map<String, Set<String>> sentMap,
+    required BulkSendStatus bulkStatus,
+  }) {
+    final selectedMembers =
+        filteredMembers.where((m) => selectedIds.contains(m.id)).toList();
+    final visibleSelectedIds =
+        selectedMembers.map((m) => m.id).toList(growable: false);
+    final count = selectedMembers.length;
+    final alreadySentCount =
+        selectedMembers.where((m) => _isMemberSent(m, sentMap)).length;
+    final canSend = count > 0 && !bulkStatus.running && !_isSubmittingSelection;
+
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: EdgeInsets.fromLTRB(14.w, 10.h, 14.w, 12.h),
+        decoration: BoxDecoration(
+          color: AppTheme.surfaceContainer,
+          border: Border(
+            top: BorderSide(
+              color: Colors.white.withValues(alpha: 0.08),
+              width: 1,
+            ),
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    count > 0
+                        ? '$count selected • Est. ${_formatBulkEstimatedTime(count)}'
+                        : 'Tap members to select',
+                    style: GoogleFonts.jetBrainsMono(
+                      fontSize: 11.sp,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  if (alreadySentCount > 0) ...[
+                    SizedBox(height: 2.h),
+                    Text(
+                      'Includes $alreadySentCount already sent',
+                      style: TextStyle(
+                        fontSize: 11.sp,
+                        color: AppTheme.mutedText,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            SizedBox(width: 10.w),
+            FilledButton.icon(
+              onPressed: canSend
+                  ? () => _sendSelectedBulk(visibleSelectedIds)
+                  : null,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppTheme.primary,
+                foregroundColor: AppTheme.onPrimary,
+                disabledBackgroundColor:
+                    AppTheme.primary.withValues(alpha: 0.25),
+                minimumSize: Size(0, 42.h),
+                padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 8.h),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8.w),
+                ),
+              ),
+              icon: _isSubmittingSelection
+                  ? SizedBox(
+                      width: 14.w,
+                      height: 14.w,
+                      child: const CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppTheme.onPrimary,
+                      ),
+                    )
+                  : Icon(Icons.send_rounded, size: 15.w),
+              label: Text(
+                'SEND BULK ($count)',
+                style: GoogleFonts.jetBrainsMono(
+                  fontSize: 11.sp,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildFilterChip(ExpiryRange range, ExpiryRange selectedRange) {
     final isSelected = selectedRange == range;
     const accentColor = AppTheme.primary;
@@ -468,24 +755,30 @@ class _ExpiredAnalyticsScreenState
   Widget _buildMemberCard(
     Member member,
     Set<String> expandedIds,
+    Set<String> selectedIds,
     Map<String, Set<String>> sentMap,
     List<GymPlan> plans,
   ) {
     final expiryDate = member.membershipExpiryDate;
     final daysExpired = member.daysExpired;
-    final isExpanded = expandedIds.contains(member.id);
+    final isExpanded = !_isSelectionMode && expandedIds.contains(member.id);
+    final isSelected = _isSelectionMode && selectedIds.contains(member.id);
     final isSent = _isMemberSent(member, sentMap);
     final planName = member.activePlanNameFor(plans) ?? 'N/A';
     final imageUrl = member.imageUrl;
     final displayId = member.srNo.isNotEmpty ? member.srNo : member.id;
 
     return Container(
-      margin: EdgeInsets.only(bottom: 12.h),
+      margin: EdgeInsets.only(bottom: 8.h),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceContainer,
+        color: isSelected
+            ? AppTheme.primary.withValues(alpha: 0.08)
+            : AppTheme.surfaceContainer,
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.08),
-          width: 1,
+          color: isSelected
+              ? AppTheme.primary
+              : Colors.white.withValues(alpha: 0.08),
+          width: isSelected ? 1.5 : 1,
         ),
         borderRadius: BorderRadius.circular(8.w),
       ),
@@ -494,6 +787,10 @@ class _ExpiredAnalyticsScreenState
         children: [
             InkWell(
               onTap: () {
+                if (_isSelectionMode) {
+                  _toggleSelectMember(member);
+                  return;
+                }
                 final ids = {..._expandedIds.value};
                 if (ids.contains(member.id)) {
                   ids.remove(member.id);
@@ -502,16 +799,24 @@ class _ExpiredAnalyticsScreenState
                 }
                 _expandedIds.value = ids;
               },
+              onLongPress: () {
+                if (_isSelectionMode) {
+                  _toggleSelectMember(member);
+                } else {
+                  _enterSelectionMode(member);
+                }
+              },
+              borderRadius: BorderRadius.circular(8.w),
               child: Padding(
-                padding: EdgeInsets.all(16.w),
+                padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
                 child: Row(
                   children: [
                     // Avatar
                     Hero(
                       tag: 'member-avatar-${member.id}',
                       child: Container(
-                        width: 48.w,
-                        height: 48.w,
+                        width: 42.w,
+                        height: 42.w,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(4.w),
                           border: Border.all(
@@ -540,7 +845,7 @@ class _ExpiredAnalyticsScreenState
                         ),
                       ),
                     ),
-                    SizedBox(width: 12.w),
+                    SizedBox(width: 10.w),
                     // Name & Details
                     Expanded(
                       child: Column(
@@ -548,9 +853,11 @@ class _ExpiredAnalyticsScreenState
                         children: [
                           Text(
                             member.name.toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.anton(
                               textStyle: TextStyle(
-                                fontSize: 16.sp,
+                                fontSize: 15.sp,
                                 color: Colors.white,
                                 letterSpacing: 0.5,
                                 height: 1.2,
@@ -560,9 +867,11 @@ class _ExpiredAnalyticsScreenState
                           SizedBox(height: 2.h),
                           Text(
                             'ID: $displayId',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.jetBrainsMono(
                               textStyle: TextStyle(
-                                fontSize: 11.sp,
+                                fontSize: 10.5.sp,
                                 color: const Color(0xFFC4C9AC),
                               ),
                             ),
@@ -570,6 +879,8 @@ class _ExpiredAnalyticsScreenState
                           SizedBox(height: 2.h),
                           Text(
                             'EXPIRED: $daysExpired DAYS AGO',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.jetBrainsMono(
                               textStyle: TextStyle(
                                 fontSize: 10.sp,
@@ -581,89 +892,100 @@ class _ExpiredAnalyticsScreenState
                         ],
                       ),
                     ),
-                    // Actions row
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        TextButton.icon(
-                          onPressed: () async {
-                            final result = await Navigator.push<bool>(
-                              context,
-                              SharedAxisPageRoute(
-                                builder: (_) => RenewalScreen(member: member),
-                                transitionType:
-                                    SharedAxisTransitionType.vertical,
-                              ),
-                            );
-                            if (result == true && mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'Membership renewed successfully',
-                                    style: TextStyle(
-                                      fontSize: 13.sp,
-                                      color: AppTheme.onPrimary,
-                                    ),
-                                  ),
-                                  backgroundColor: AppTheme.primary,
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            }
-                          },
-                          style: TextButton.styleFrom(
-                            foregroundColor: AppTheme.primary,
-                            backgroundColor:
-                                AppTheme.primary.withValues(alpha: 0.1),
-                            minimumSize: Size(48.w, 48.h),
-                            padding: EdgeInsets.symmetric(horizontal: 10.w),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6.w),
-                            ),
-                          ),
-                          icon: Icon(
-                            Icons.autorenew_rounded,
-                            size: 16.w,
-                          ),
-                          label: Text(
-                            'RENEW',
-                            style: GoogleFonts.jetBrainsMono(
-                              fontSize: 10.sp,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                    SizedBox(width: 6.w),
+                    // Actions row or selection indicator
+                    if (_isSelectionMode)
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 6.w),
+                        child: Icon(
+                          isSelected
+                              ? Icons.check_circle_rounded
+                              : Icons.radio_button_unchecked_rounded,
+                          size: 24.w,
+                          color: isSelected
+                              ? AppTheme.primary
+                              : (member.contactNumber.isEmpty
+                                  ? AppTheme.mutedText.withValues(alpha: 0.3)
+                                  : AppTheme.mutedText),
                         ),
-                        if (member.contactNumber.isNotEmpty) ...[
-                          SizedBox(width: 6.w),
+                      )
+                    else
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                           IconButton(
                             icon: Icon(
-                              Icons.chat_bubble_outline,
-                              size: 20.w,
-                              color: isSent
-                                  ? AppTheme.mutedText
-                                  : const Color(0xFF25D366),
+                              Icons.autorenew_rounded,
+                              size: 19.w,
+                              color: AppTheme.primary,
                             ),
-                            tooltip: isSent
-                                ? 'Reminder sent (tap to send again)'
-                                : 'Send WhatsApp',
-                            onPressed: () => _handleMemberWhatsAppTap(
-                              member,
-                              alreadySent: isSent,
-                            ),
+                            tooltip: 'Renew Membership',
+                            onPressed: () async {
+                              final result = await Navigator.push<bool>(
+                                context,
+                                SharedAxisPageRoute(
+                                  builder: (_) => RenewalScreen(member: member),
+                                  transitionType:
+                                      SharedAxisTransitionType.vertical,
+                                ),
+                              );
+                              if (result == true && mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Membership renewed successfully',
+                                      style: TextStyle(
+                                        fontSize: 13.sp,
+                                        color: AppTheme.onPrimary,
+                                      ),
+                                    ),
+                                    backgroundColor: AppTheme.primary,
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                              }
+                            },
                             style: IconButton.styleFrom(
-                              minimumSize: Size(48.w, 48.h),
-                              backgroundColor: (isSent
-                                      ? AppTheme.mutedText
-                                      : const Color(0xFF25D366))
-                                  .withValues(alpha: 0.1),
+                              minimumSize: Size(40.w, 40.h),
+                              padding: EdgeInsets.all(8.w),
+                              backgroundColor:
+                                  AppTheme.primary.withValues(alpha: 0.1),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(6.w),
                               ),
                             ),
                           ),
+                          if (member.contactNumber.isNotEmpty) ...[
+                            SizedBox(width: 6.w),
+                            IconButton(
+                              icon: WhatsAppIcon(
+                                size: 19.w,
+                                color: isSent
+                                    ? AppTheme.mutedText
+                                    : const Color(0xFF25D366),
+                              ),
+                              tooltip: isSent
+                                  ? 'Reminder sent (tap to send again)'
+                                  : 'Send WhatsApp',
+                              onPressed: () => _handleMemberWhatsAppTap(
+                                member,
+                                alreadySent: isSent,
+                              ),
+                              style: IconButton.styleFrom(
+                                minimumSize: Size(40.w, 40.h),
+                                padding: EdgeInsets.all(8.w),
+                                backgroundColor: (isSent
+                                        ? AppTheme.mutedText
+                                        : const Color(0xFF25D366))
+                                    .withValues(alpha: 0.1),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(6.w),
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
-                    ),
+                      ),
                   ],
                 ),
               ),
@@ -1071,6 +1393,16 @@ class _ExpiredAnalyticsScreenState
   }
 }
 
+String _formatBulkEstimatedTime(int count) {
+  if (count <= 0) return '0 min';
+  final minSeconds = count * 15;
+  final maxSeconds = count * 45;
+  final minMinutes = (minSeconds / 60).ceil();
+  final maxMinutes = (maxSeconds / 60).ceil();
+  if (minMinutes == maxMinutes) return '~$minMinutes min';
+  return '~$minMinutes–$maxMinutes min';
+}
+
 class _BulkSendBottomSheet extends ConsumerStatefulWidget {
   const _BulkSendBottomSheet({
     required this.expiryRanges,
@@ -1093,6 +1425,7 @@ class _BulkSendBottomSheetState extends ConsumerState<_BulkSendBottomSheet> {
   late ExpiryRange _selectedRange;
   String _selectedChunk = '25';
   bool _isSubmitting = false;
+  String? _submitError;
 
   @override
   void initState() {
@@ -1110,15 +1443,7 @@ class _BulkSendBottomSheetState extends ConsumerState<_BulkSendBottomSheet> {
     };
   }
 
-  String _formatEstimatedTime(int count) {
-    if (count <= 0) return '0 min';
-    final minSeconds = count * 15;
-    final maxSeconds = count * 45;
-    final minMinutes = (minSeconds / 60).ceil();
-    final maxMinutes = (maxSeconds / 60).ceil();
-    if (minMinutes == maxMinutes) return '~$minMinutes min';
-    return '~$minMinutes–$maxMinutes min';
-  }
+  String _formatEstimatedTime(int count) => _formatBulkEstimatedTime(count);
 
   @override
   Widget build(BuildContext context) {
@@ -1126,10 +1451,11 @@ class _BulkSendBottomSheetState extends ConsumerState<_BulkSendBottomSheet> {
         ref.watch(sentMemberDueKeysProvider).valueOrNull ?? const {};
     final allMembers =
         ref.watch(memberListProvider).valueOrNull ?? const <Member>[];
+    final now = DateTime.now();
     final allExpired = allMembers
         .where((m) => m.status == MemberStatus.expired)
         .toList()
-      ..sort((a, b) => b.daysExpired.compareTo(a.daysExpired));
+      ..sort((a, b) => b.daysExpiredAt(now).compareTo(a.daysExpiredAt(now)));
 
     final inFilter = _selectedRange.label == 'All'
         ? allExpired
@@ -1213,7 +1539,10 @@ class _BulkSendBottomSheetState extends ConsumerState<_BulkSendBottomSheet> {
                     label: Text(range.label),
                     selected: _selectedRange == range,
                     onSelected: (_) {
-                      setState(() => _selectedRange = range);
+                      setState(() {
+                        _selectedRange = range;
+                        _submitError = null;
+                      });
                     },
                     selectedColor: AppTheme.primary.withValues(alpha: 0.18),
                     backgroundColor: AppTheme.surfaceContainer,
@@ -1251,7 +1580,10 @@ class _BulkSendBottomSheetState extends ConsumerState<_BulkSendBottomSheet> {
                     label: Text(option),
                     selected: _selectedChunk == option,
                     onSelected: (_) {
-                      setState(() => _selectedChunk = option);
+                      setState(() {
+                        _selectedChunk = option;
+                        _submitError = null;
+                      });
                     },
                     selectedColor: AppTheme.primary.withValues(alpha: 0.18),
                     backgroundColor: AppTheme.surfaceContainer,
@@ -1281,13 +1613,34 @@ class _BulkSendBottomSheetState extends ConsumerState<_BulkSendBottomSheet> {
               ),
             ),
             SizedBox(height: 16.h),
+            if (_submitError != null) ...[
+              Container(
+                width: double.infinity,
+                margin: EdgeInsets.only(bottom: 12.h),
+                padding: EdgeInsets.all(10.w),
+                decoration: BoxDecoration(
+                  color: AppTheme.error.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8.w),
+                  border: Border.all(
+                    color: AppTheme.error.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Text(
+                  _submitError!,
+                  style: TextStyle(fontSize: 12.sp, color: AppTheme.error),
+                ),
+              ),
+            ],
             SizedBox(
               width: double.infinity,
               child: FilledButton(
                 onPressed: selectedCount == 0 || _isSubmitting
                     ? null
                     : () async {
-                        setState(() => _isSubmitting = true);
+                        setState(() {
+                          _isSubmitting = true;
+                          _submitError = null;
+                        });
                         try {
                           await ref
                               .read(bulkSendStatusProvider.notifier)
@@ -1296,17 +1649,11 @@ class _BulkSendBottomSheetState extends ConsumerState<_BulkSendBottomSheet> {
                           Navigator.of(context).pop();
                         } catch (e) {
                           if (!context.mounted) return;
-                          setState(() => _isSubmitting = false);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                friendlyErrorMessage(e, tag: 'BulkSendSheet'),
-                                style: const TextStyle(color: Colors.white),
-                              ),
-                              backgroundColor: Colors.red.shade700,
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
+                          setState(() {
+                            _isSubmitting = false;
+                            _submitError =
+                                friendlyErrorMessage(e, tag: 'BulkSendSheet');
+                          });
                         }
                       },
                 style: FilledButton.styleFrom(
