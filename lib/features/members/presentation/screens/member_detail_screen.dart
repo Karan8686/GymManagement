@@ -309,13 +309,15 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                                 ),
                               ),
                               SizedBox(width: 6.w),
-                              Text(
-                                detailText,
-                                style: GoogleFonts.jetBrainsMono(
-                                  fontSize: 10.sp,
-                                  fontWeight: FontWeight.bold,
-                                  color: statusColor,
-                                  letterSpacing: 0.5,
+                              Flexible(
+                                child: Text(
+                                  detailText,
+                                  style: GoogleFonts.jetBrainsMono(
+                                    fontSize: 10.sp,
+                                    fontWeight: FontWeight.bold,
+                                    color: statusColor,
+                                    letterSpacing: 0.5,
+                                  ),
                                 ),
                               ),
                             ],
@@ -363,93 +365,122 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
           SizedBox(height: 16.h),
           Divider(color: Colors.white.withValues(alpha: 0.05), height: 1),
           SizedBox(height: 12.h),
-          Row(
-            children: [
-              Expanded(
-                flex: 2,
-                child: TactileScale(
-                  child: ElevatedButton.icon(
-                    onPressed: () async {
-                      final result = await Navigator.push<bool>(
-                        context,
-                        SharedAxisPageRoute(
-                          transitionType: SharedAxisTransitionType.vertical,
-                          builder: (_) => RenewalScreen(member: member),
-                        ),
-                      );
-                      if (!mounted) return;
-                      if (result == true) {
-                        _refreshHistory();
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primary,
-                      foregroundColor: AppTheme.onPrimary,
-                      padding: EdgeInsets.symmetric(vertical: 12.h),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(6.w),
-                      ),
-                      elevation: 0,
-                    ),
-                    icon: Icon(Icons.account_balance_wallet_outlined, size: 16.w),
-                    label: Text(
-                      'RENEW MEMBERSHIP',
-                      style: GoogleFonts.anton(
-                        fontSize: 12.sp,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(width: 8.w),
-              Container(
-                width: 48.w,
-                height: 48.w,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1F3A22),
-                  borderRadius: BorderRadius.circular(6.w),
-                  border: Border.all(
-                    color: AppTheme.primary.withValues(alpha: 0.3),
-                  ),
-                ),
-                child: IconButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: () => ref
-                      .read(whatsAppSharingServiceProvider)
-                      .sendWhatsApp(context, member),
-                  icon: WhatsAppIcon(color: AppTheme.primary, size: 18.w),
-                  tooltip: 'Send WhatsApp Reminder',
-                ),
-              ),
-              SizedBox(width: 8.w),
-              Container(
-                width: 48.w,
-                height: 48.w,
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(6.w),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.05),
-                  ),
-                ),
-                child: IconButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: () => ref
-                      .read(whatsAppSharingServiceProvider)
-                      .sendSms(context, member),
-                  icon: Icon(
-                    Icons.message_outlined,
-                    color: AppTheme.mutedText,
-                    size: 18.w,
-                  ),
-                  tooltip: 'Send SMS Reminder',
-                ),
-              ),
-            ],
-          ),
+          _buildActionButtonsRow(context, member),
         ],
       ),
+    );
+  }
+
+  Widget _buildActionButtonsRow(BuildContext context, Member member) {
+    final actionsEnabled = member.status != MemberStatus.active;
+    final disabledIconColor = AppTheme.mutedText.withValues(alpha: 0.4);
+    final disabledBorderColor = Colors.white.withValues(alpha: 0.04);
+    const disabledTooltip = 'Only available when expiring soon or expired';
+
+    final renewButton = ElevatedButton.icon(
+      onPressed: actionsEnabled
+          ? () async {
+              final result = await Navigator.push<bool>(
+                context,
+                SharedAxisPageRoute(
+                  transitionType: SharedAxisTransitionType.vertical,
+                  builder: (_) => RenewalScreen(member: member),
+                ),
+              );
+              if (!mounted) return;
+              if (result == true) {
+                _refreshHistory();
+              }
+            }
+          : null,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppTheme.primary,
+        foregroundColor: AppTheme.onPrimary,
+        disabledBackgroundColor: AppTheme.surfaceContainerHighest,
+        disabledForegroundColor: AppTheme.mutedText,
+        padding: EdgeInsets.symmetric(vertical: 12.h),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(6.w),
+        ),
+        elevation: 0,
+      ),
+      icon: Icon(Icons.account_balance_wallet_outlined, size: 16.w),
+      label: Text(
+        'RENEW MEMBERSHIP',
+        style: GoogleFonts.anton(
+          fontSize: 12.sp,
+          letterSpacing: 0.5,
+        ),
+      ),
+    );
+
+    return Row(
+      children: [
+        Expanded(
+          flex: 2,
+          child: actionsEnabled
+              ? TactileScale(child: renewButton)
+              : renewButton,
+        ),
+        SizedBox(width: 8.w),
+        Container(
+          width: 48.w,
+          height: 48.w,
+          decoration: BoxDecoration(
+            color: actionsEnabled
+                ? const Color(0xFF1F3A22)
+                : AppTheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(6.w),
+            border: Border.all(
+              color: actionsEnabled
+                  ? AppTheme.primary.withValues(alpha: 0.3)
+                  : disabledBorderColor,
+            ),
+          ),
+          child: IconButton(
+            padding: EdgeInsets.zero,
+            onPressed: actionsEnabled
+                ? () => ref
+                    .read(whatsAppSharingServiceProvider)
+                    .sendWhatsApp(context, member)
+                : null,
+            icon: WhatsAppIcon(
+              color: actionsEnabled ? AppTheme.primary : disabledIconColor,
+              size: 18.w,
+            ),
+            tooltip:
+                actionsEnabled ? 'Send WhatsApp Reminder' : disabledTooltip,
+          ),
+        ),
+        SizedBox(width: 8.w),
+        Container(
+          width: 48.w,
+          height: 48.w,
+          decoration: BoxDecoration(
+            color: AppTheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(6.w),
+            border: Border.all(
+              color: actionsEnabled
+                  ? Colors.white.withValues(alpha: 0.05)
+                  : disabledBorderColor,
+            ),
+          ),
+          child: IconButton(
+            padding: EdgeInsets.zero,
+            onPressed: actionsEnabled
+                ? () => ref
+                    .read(whatsAppSharingServiceProvider)
+                    .sendSms(context, member)
+                : null,
+            icon: Icon(
+              Icons.message_outlined,
+              color: actionsEnabled ? AppTheme.mutedText : disabledIconColor,
+              size: 18.w,
+            ),
+            tooltip: actionsEnabled ? 'Send SMS Reminder' : disabledTooltip,
+          ),
+        ),
+      ],
     );
   }
 
