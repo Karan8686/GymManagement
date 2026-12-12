@@ -28,7 +28,7 @@ class SharedAxisPageRoute<T> extends PageRouteBuilder<T> {
     required WidgetBuilder builder,
     SharedAxisTransitionType transitionType =
         SharedAxisTransitionType.horizontal,
-    Color fillColor = AppTheme.background,
+    Color? fillColor,
     super.settings,
     super.fullscreenDialog,
   }) : super(
@@ -44,7 +44,7 @@ class SharedAxisPageRoute<T> extends PageRouteBuilder<T> {
               animation: animation,
               secondaryAnimation: secondaryAnimation,
               transitionType: transitionType,
-              fillColor: fillColor,
+              fillColor: fillColor ?? Theme.of(context).scaffoldBackgroundColor,
               child: child,
             );
           },
@@ -188,7 +188,7 @@ class ExpressiveLoader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ExpressiveLoadingIndicator(
-      color: color ?? AppTheme.primary,
+      color: color ?? context.appColors.primary,
       constraints: size != null
           ? BoxConstraints.tightFor(width: size, height: size)
           : null,

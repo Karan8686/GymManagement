@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -23,7 +25,16 @@ class WhatsAppAdminScreen extends ConsumerStatefulWidget {
 
 class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
   static final DateFormat _logDateFormat = DateFormat('MMM d, h:mm a');
-  bool _isBusy = false;
+  String? _activeAction;
+  Timer? _delayedRefreshTimer;
+
+  bool get _isBusy => _activeAction != null;
+
+  @override
+  void dispose() {
+    _delayedRefreshTimer?.cancel();
+    super.dispose();
+  }
 
   Future<void> _refreshAll() async {
     try {
@@ -38,11 +49,12 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
 
   Future<void> _runAction(
     Future<void> Function(WhatsAppBackendService service) action, {
+    required String actionKey,
     required String successMessage,
     bool refreshLogs = false,
   }) async {
     if (_isBusy) return;
-    setState(() => _isBusy = true);
+    setState(() => _activeAction = actionKey);
     try {
       final service = ref.read(whatsappBackendServiceProvider);
       await action(service);
@@ -50,14 +62,23 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
       ref.invalidate(whatsappStatusProvider);
       if (refreshLogs) {
         ref.invalidate(whatsappLogsProvider);
+        ref.invalidate(sentMemberDueKeysProvider);
+        _delayedRefreshTimer?.cancel();
+        _delayedRefreshTimer = Timer(const Duration(seconds: 2), () {
+          if (!mounted) return;
+          ref.invalidate(whatsappLogsProvider);
+          ref.invalidate(sentMemberDueKeysProvider);
+        });
       }
       _showToast(successMessage, isError: false);
     } on WhatsAppBackendException catch (e) {
-      _showToast(e.message, isError: true);
+      if (mounted) _showToast(e.message, isError: true);
     } catch (e) {
-      _showToast(friendlyErrorMessage(e, tag: 'WhatsAppAdmin'), isError: true);
+      if (mounted) {
+        _showToast(friendlyErrorMessage(e, tag: 'WhatsAppAdmin'), isError: true);
+      }
     } finally {
-      if (mounted) setState(() => _isBusy = false);
+      if (mounted) setState(() => _activeAction = null);
     }
   }
 
@@ -67,12 +88,14 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
       final uri = Uri.parse(service.webQrUrl);
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
+      } else if (mounted) {
         _showToast('Could not open Web QR URL', isError: true);
       }
+    } on WhatsAppBackendException catch (e) {
+      if (mounted) _showToast(e.message, isError: true);
     } catch (e) {
       Logger.w('WhatsAppAdminScreen', 'Error opening Web QR URL', e);
-      _showToast('Could not open Web QR URL', isError: true);
+      if (mounted) _showToast('Could not open Web QR URL', isError: true);
     }
   }
 
@@ -103,8 +126,8 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
         ],
       ),
       body: RefreshIndicator(
-        color: AppTheme.primary,
-        backgroundColor: AppTheme.surfaceContainer,
+        color: context.appColors.primary,
+        backgroundColor: context.appColors.surfaceContainer,
         onRefresh: _refreshAll,
         child: ListView(
           padding: EdgeInsets.all(16.w),
@@ -130,14 +153,14 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
     return Card(
       child: SwitchListTile(
         contentPadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 6.h),
-        activeThumbColor: AppTheme.onPrimary,
-        activeTrackColor: AppTheme.primary,
+        activeThumbColor: context.appColors.onPrimary,
+        activeTrackColor: context.appColors.primary,
         title: Text(
           'Use Baileys Auto-Send',
           style: GoogleFonts.inter(
             fontSize: 15.sp,
             fontWeight: FontWeight.w600,
-            color: AppTheme.onSurface,
+            color: context.appColors.onSurface,
           ),
         ),
         subtitle: Padding(
@@ -148,7 +171,7 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
                 : 'OFF — Tapping WhatsApp opens that member\'s direct WhatsApp chat.',
             style: GoogleFonts.inter(
               fontSize: 12.sp,
-              color: AppTheme.mutedText,
+              color: context.appColors.mutedText,
             ),
           ),
         ),
@@ -174,7 +197,7 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
                     fontSize: 11.sp,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 1,
-                    color: AppTheme.mutedText,
+                    color: context.appColors.mutedText,
                   ),
                 ),
                 const Spacer(),
@@ -185,7 +208,7 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
                   icon: Icon(
                     Icons.sync,
                     size: 18.w,
-                    color: AppTheme.primary,
+                    color: context.appColors.primary,
                   ),
                 ),
               ],
@@ -199,9 +222,9 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
                     SizedBox(
                       width: 18.w,
                       height: 18.w,
-                      child: const CircularProgressIndicator(
+                      child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: AppTheme.primary,
+                        color: context.appColors.primary,
                       ),
                     ),
                     SizedBox(width: 12.w),
@@ -209,7 +232,7 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
                       'Checking WhatsApp backend...',
                       style: GoogleFonts.inter(
                         fontSize: 13.sp,
-                        color: AppTheme.mutedText,
+                        color: context.appColors.mutedText,
                       ),
                     ),
                   ],
@@ -218,16 +241,16 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
               error: (err, _) => Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const _StatusBadge(
+                  _StatusBadge(
                     label: 'ERROR',
-                    color: AppTheme.error,
+                    color: context.appColors.error,
                   ),
                   SizedBox(height: 8.h),
                   Text(
                     friendlyErrorMessage(err, tag: 'WhatsAppStatus'),
                     style: GoogleFonts.inter(
                       fontSize: 12.sp,
-                      color: AppTheme.error,
+                      color: context.appColors.error,
                     ),
                   ),
                 ],
@@ -252,7 +275,7 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
                               style: GoogleFonts.jetBrainsMono(
                                 fontSize: 13.sp,
                                 fontWeight: FontWeight.w600,
-                                color: AppTheme.onSurface,
+                                color: context.appColors.onSurface,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -267,17 +290,17 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
                         width: double.infinity,
                         padding: EdgeInsets.all(10.w),
                         decoration: BoxDecoration(
-                          color: AppTheme.error.withValues(alpha: 0.1),
+                          color: context.appColors.error.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8.w),
                           border: Border.all(
-                            color: AppTheme.error.withValues(alpha: 0.35),
+                            color: context.appColors.error.withValues(alpha: 0.35),
                           ),
                         ),
                         child: Text(
                           'Last error: ${status.lastError}',
                           style: GoogleFonts.inter(
                             fontSize: 12.sp,
-                            color: AppTheme.error,
+                            color: context.appColors.error,
                           ),
                         ),
                       ),
@@ -305,14 +328,14 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
                 fontSize: 11.sp,
                 fontWeight: FontWeight.bold,
                 letterSpacing: 1,
-                color: AppTheme.mutedText,
+                color: context.appColors.mutedText,
               ),
             ),
             SizedBox(height: 12.h),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: AppTheme.primary,
-                foregroundColor: AppTheme.onPrimary,
+                backgroundColor: context.appColors.primary,
+                foregroundColor: context.appColors.onPrimary,
                 padding: EdgeInsets.symmetric(vertical: 12.h),
               ),
               onPressed: _isBusy ? null : _openWebQr,
@@ -328,17 +351,27 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
                 Expanded(
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppTheme.onSurface,
-                      side: const BorderSide(color: AppTheme.outline),
+                      foregroundColor: context.appColors.onSurface,
+                      side: BorderSide(color: context.appColors.outline),
                       padding: EdgeInsets.symmetric(vertical: 11.h),
                     ),
                     onPressed: _isBusy
                         ? null
                         : () => _runAction(
                               (s) => s.connect(),
+                              actionKey: 'connect',
                               successMessage: 'Reconnect requested',
                             ),
-                    icon: Icon(Icons.link, size: 18.w),
+                    icon: _activeAction == 'connect'
+                        ? SizedBox(
+                            width: 16.w,
+                            height: 16.w,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: context.appColors.onSurface,
+                            ),
+                          )
+                        : Icon(Icons.link, size: 18.w),
                     label: const Text('Reconnect'),
                   ),
                 ),
@@ -346,9 +379,9 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
                 Expanded(
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppTheme.error,
+                      foregroundColor: context.appColors.error,
                       side: BorderSide(
-                        color: AppTheme.error.withValues(alpha: 0.4),
+                        color: context.appColors.error.withValues(alpha: 0.4),
                       ),
                       padding: EdgeInsets.symmetric(vertical: 11.h),
                     ),
@@ -356,9 +389,19 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
                         ? null
                         : () => _runAction(
                               (s) => s.disconnect(),
+                              actionKey: 'disconnect',
                               successMessage: 'Disconnected WhatsApp session',
                             ),
-                    icon: Icon(Icons.link_off, size: 18.w),
+                    icon: _activeAction == 'disconnect'
+                        ? SizedBox(
+                            width: 16.w,
+                            height: 16.w,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: context.appColors.error,
+                            ),
+                          )
+                        : Icon(Icons.link_off, size: 18.w),
                     label: const Text('Disconnect'),
                   ),
                 ),
@@ -367,24 +410,25 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
             SizedBox(height: 10.h),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.surfaceContainerHighest,
-                foregroundColor: AppTheme.primary,
+                backgroundColor: context.appColors.surfaceContainerHighest,
+                foregroundColor: context.appColors.primary,
                 padding: EdgeInsets.symmetric(vertical: 12.h),
               ),
               onPressed: _isBusy
                   ? null
                   : () => _runAction(
                         (s) => s.sendDueReminders(),
+                        actionKey: 'send_reminders',
                         successMessage: 'Due reminders queued on backend',
                         refreshLogs: true,
                       ),
-              icon: _isBusy
+              icon: _activeAction == 'send_reminders'
                   ? SizedBox(
                       width: 16.w,
                       height: 16.w,
-                      child: const CircularProgressIndicator(
+                      child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: AppTheme.primary,
+                        color: context.appColors.primary,
                       ),
                     )
                   : Icon(Icons.send_rounded, size: 18.w),
@@ -409,7 +453,7 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
             fontSize: 11.sp,
             fontWeight: FontWeight.bold,
             letterSpacing: 1,
-            color: AppTheme.mutedText,
+            color: context.appColors.mutedText,
           ),
         ),
         if (count != null) ...[
@@ -418,17 +462,17 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
             '($count)',
             style: GoogleFonts.jetBrainsMono(
               fontSize: 11.sp,
-              color: AppTheme.primary,
+              color: context.appColors.primary,
             ),
           ),
         ],
         const Spacer(),
         TextButton.icon(
           onPressed: () => ref.invalidate(whatsappLogsProvider),
-          icon: Icon(Icons.refresh, size: 16.w, color: AppTheme.primary),
+          icon: Icon(Icons.refresh, size: 16.w, color: context.appColors.primary),
           label: Text(
             'Refresh',
-            style: GoogleFonts.inter(fontSize: 12.sp, color: AppTheme.primary),
+            style: GoogleFonts.inter(fontSize: 12.sp, color: context.appColors.primary),
           ),
         ),
       ],
@@ -439,8 +483,8 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
     return logsAsync.when(
       loading: () => Padding(
         padding: EdgeInsets.symmetric(vertical: 24.h),
-        child: const Center(
-          child: CircularProgressIndicator(color: AppTheme.primary),
+        child: Center(
+          child: CircularProgressIndicator(color: context.appColors.primary),
         ),
       ),
       error: (err, _) => Card(
@@ -448,7 +492,7 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
           padding: EdgeInsets.all(16.w),
           child: Text(
             'Failed to load logs: ${friendlyErrorMessage(err, tag: 'WhatsAppLogs')}',
-            style: GoogleFonts.inter(fontSize: 13.sp, color: AppTheme.error),
+            style: GoogleFonts.inter(fontSize: 13.sp, color: context.appColors.error),
           ),
         ),
       ),
@@ -462,7 +506,7 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
                   'No reminder logs yet.',
                   style: GoogleFonts.inter(
                     fontSize: 13.sp,
-                    color: AppTheme.mutedText,
+                    color: context.appColors.mutedText,
                   ),
                 ),
               ),
@@ -480,7 +524,8 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
   Widget _buildLogTile(WhatsAppReminderLog log) {
     final isSuccess = log.status.toLowerCase() == 'sent' ||
         log.status.toLowerCase() == 'success';
-    final statusColor = isSuccess ? Colors.greenAccent : AppTheme.error;
+    final statusColor =
+        isSuccess ? context.appColors.success : context.appColors.error;
 
     return Card(
       margin: EdgeInsets.only(bottom: 8.h),
@@ -498,7 +543,7 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
           style: GoogleFonts.inter(
             fontSize: 14.sp,
             fontWeight: FontWeight.w600,
-            color: AppTheme.onSurface,
+            color: context.appColors.onSurface,
           ),
         ),
         subtitle: Column(
@@ -509,7 +554,7 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
                 log.phone!,
                 style: GoogleFonts.jetBrainsMono(
                   fontSize: 11.sp,
-                  color: AppTheme.mutedText,
+                  color: context.appColors.mutedText,
                 ),
               ),
             if (log.error != null && log.error!.isNotEmpty)
@@ -519,7 +564,7 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
                   log.error!,
                   style: GoogleFonts.inter(
                     fontSize: 11.sp,
-                    color: AppTheme.error,
+                    color: context.appColors.error,
                   ),
                 ),
               ),
@@ -543,7 +588,7 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
                 _logDateFormat.format(log.sentAt!),
                 style: GoogleFonts.inter(
                   fontSize: 10.sp,
-                  color: AppTheme.mutedText,
+                  color: context.appColors.mutedText,
                 ),
               ),
             ],
@@ -555,15 +600,15 @@ class _WhatsAppAdminScreenState extends ConsumerState<WhatsAppAdminScreen> {
 
   Color _statusColor(String status, bool connected) {
     if (connected || status.toLowerCase() == 'connected') {
-      return Colors.greenAccent;
+      return context.appColors.success;
     }
     switch (status.toLowerCase()) {
       case 'qr_ready':
-        return Colors.amberAccent;
+        return context.appColors.warning;
       case 'connecting':
-        return AppTheme.primary;
+        return context.appColors.primary;
       default:
-        return AppTheme.error;
+        return context.appColors.error;
     }
   }
 }

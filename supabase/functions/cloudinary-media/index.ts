@@ -1,11 +1,13 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 // Fallback '*' is used only when ALLOWED_ORIGIN is not configured; set ALLOWED_ORIGIN in production.
-const allowedOrigin = Deno.env.get('ALLOWED_ORIGIN')?.trim() || '*';
-const corsHeaders = {
+const configuredOrigin = Deno.env.get('ALLOWED_ORIGIN')?.trim() ?? '';
+const allowedOrigin = configuredOrigin || '*';
+const corsHeaders: Record<string, string> = {
   'Access-Control-Allow-Origin': allowedOrigin,
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  ...(configuredOrigin ? { Vary: 'Origin' } : {}),
 };
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -198,9 +200,14 @@ Deno.serve(async (req: Request) => {
         );
       }
 
+      if (!parsed) {
+        console.error('Cloudinary destroy returned non-JSON 2xx response:', resp.status, rawText);
+        return jsonResponse({ error: 'Invalid response from Cloudinary' }, 502);
+      }
+
       return jsonResponse({
         ok: true,
-        result: typeof parsed?.result === 'string' ? parsed.result : 'ok',
+        result: typeof parsed.result === 'string' ? parsed.result : 'ok',
       });
     }
 

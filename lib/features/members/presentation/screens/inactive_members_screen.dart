@@ -79,14 +79,14 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
               Icon(
                 Icons.error_outline,
                 size: 64.w,
-                color: AppTheme.error,
+                color: context.appColors.error,
               ),
               SizedBox(height: 16.h),
               Text(
                 'Error loading data',
                 style: GoogleFonts.anton(
                   fontSize: 18.sp,
-                  color: Colors.white,
+                  color: context.appColors.onSurface,
                   letterSpacing: 1,
                 ),
               ),
@@ -96,14 +96,14 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 14.sp,
-                  color: AppTheme.mutedText,
+                  color: context.appColors.mutedText,
                 ),
               ),
               SizedBox(height: 24.h),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primary,
-                  foregroundColor: AppTheme.onPrimary,
+                  backgroundColor: context.appColors.primary,
+                  foregroundColor: context.appColors.onPrimary,
                   minimumSize: Size(48.w, 48.h),
                   padding: EdgeInsets.symmetric(
                     horizontal: 20.w,
@@ -135,14 +135,14 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
               Icon(
                 Icons.people_outline,
                 size: 64.w,
-                color: AppTheme.mutedText,
+                color: context.appColors.mutedText,
               ),
               SizedBox(height: 16.h),
               Text(
                 'No members found',
                 style: GoogleFonts.anton(
                   fontSize: 16.sp,
-                  color: AppTheme.mutedText,
+                  color: context.appColors.mutedText,
                   letterSpacing: 1,
                 ),
               ),
@@ -157,7 +157,7 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
           children: [
             // Search Bar
             Container(
-              color: AppTheme.background,
+              color: context.appColors.background,
               padding: EdgeInsets.fromLTRB(12.w, 12.h, 12.w, 8.h),
               child: ValueListenableBuilder<TextEditingValue>(
                 valueListenable: _searchController,
@@ -170,20 +170,20 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
                     hintStyle: WidgetStateProperty.all(
                       GoogleFonts.jetBrainsMono(
                         fontSize: 12.sp,
-                        color: AppTheme.mutedText,
+                        color: context.appColors.mutedText,
                       ),
                     ),
                     textStyle: WidgetStateProperty.all(
                       GoogleFonts.jetBrainsMono(
                         fontSize: 12.sp,
-                        color: Colors.white,
+                        color: context.appColors.onSurface,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     leading: Icon(
                       Icons.search,
                       size: 20.w,
-                      color: AppTheme.mutedText,
+                      color: context.appColors.mutedText,
                     ),
                     trailing: showClear
                         ? [
@@ -191,7 +191,7 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
                               icon: Icon(
                                 Icons.clear,
                                 size: 20.w,
-                                color: AppTheme.mutedText,
+                                color: context.appColors.mutedText,
                               ),
                               onPressed: _clearSearch,
                             ),
@@ -199,12 +199,12 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
                         : null,
                     elevation: WidgetStateProperty.all(0),
                     backgroundColor:
-                        WidgetStateProperty.all(AppTheme.surfaceContainerLow),
+                        WidgetStateProperty.all(context.appColors.surfaceContainerLow),
                     shape: WidgetStateProperty.all(
                       RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12.w),
                         side: BorderSide(
-                          color: Colors.white.withValues(alpha: 0.08),
+                          color: context.appColors.subtleBorder,
                         ),
                       ),
                     ),
@@ -235,13 +235,13 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
 
             // Info Banner
             Container(
-              color: AppTheme.background,
+              color: context.appColors.background,
               padding: EdgeInsets.fromLTRB(12.w, 4.h, 12.w, 12.h),
               child: Container(
                 width: double.infinity,
                 padding: EdgeInsets.all(12.w),
                 decoration: BoxDecoration(
-                  color: AppTheme.surfaceContainerLow,
+                  color: context.appColors.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(4.w),
                   border: Border.all(
                     color: Colors.orange.withValues(alpha: 0.2),
@@ -255,7 +255,7 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
                       children: [
                         Icon(
                           Icons.block_outlined,
-                          color: AppTheme.error,
+                          color: context.appColors.error,
                           size: 20.w,
                         ),
                         SizedBox(width: 8.w),
@@ -264,7 +264,7 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
                           style: GoogleFonts.jetBrainsMono(
                             fontSize: 13.sp,
                             fontWeight: FontWeight.bold,
-                            color: AppTheme.error,
+                            color: context.appColors.error,
                           ),
                         ),
                       ],
@@ -274,7 +274,7 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
                       'Members whose memberships expired 90+ days ago.',
                       style: TextStyle(
                         fontSize: 12.sp,
-                        color: AppTheme.mutedText,
+                        color: context.appColors.mutedText,
                       ),
                     ),
                   ],
@@ -285,8 +285,8 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
             // List
             Expanded(
               child: ExpressiveRefreshIndicator(
-                color: AppTheme.primary,
-                backgroundColor: AppTheme.surfaceContainerLow,
+                color: context.appColors.primary,
+                backgroundColor: context.appColors.surfaceContainerLow,
                 onRefresh: _refresh,
                 child: AnimatedSwitcher(
                   duration: AppMotion.duration(context, AppMotion.medium),
@@ -305,7 +305,7 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
                                           ? Icons.search_off
                                           : Icons.check_circle_outline,
                                       size: 56.w,
-                                      color: AppTheme.mutedText,
+                                      color: context.appColors.mutedText,
                                     ),
                                     SizedBox(height: 16.h),
                                     Text(
@@ -314,7 +314,7 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
                                           : 'No members inactive for 90+ days',
                                       style: TextStyle(
                                         fontSize: 14.sp,
-                                        color: AppTheme.mutedText,
+                                        color: context.appColors.mutedText,
                                       ),
                                     ),
                                     if (currentQuery.isNotEmpty) ...[
@@ -322,9 +322,9 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
                                       OutlinedButton.icon(
                                         onPressed: _clearSearch,
                                         style: OutlinedButton.styleFrom(
-                                          foregroundColor: AppTheme.primary,
+                                          foregroundColor: context.appColors.primary,
                                           side: BorderSide(
-                                            color: AppTheme.primary
+                                            color: context.appColors.primary
                                                 .withValues(alpha: 0.4),
                                           ),
                                           minimumSize: Size(48.w, 48.h),
@@ -386,7 +386,7 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
     }
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: context.appColors.background,
       appBar: AppBar(
         title: Text(
           'INACTIVE MEMBERS',
@@ -397,7 +397,7 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
           child: Divider(
             height: 1,
             thickness: 1,
-            color: Colors.white.withValues(alpha: 0.05),
+            color: context.appColors.divider,
           ),
         ),
       ),
@@ -426,9 +426,9 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
     return Container(
           margin: EdgeInsets.only(bottom: 12.h),
           decoration: BoxDecoration(
-            color: AppTheme.surfaceContainer,
+            color: context.appColors.surfaceContainer,
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.08),
+              color: context.appColors.subtleBorder,
               width: 1,
             ),
             borderRadius: BorderRadius.circular(8.w),
@@ -459,7 +459,7 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(4.w),
                               border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.1),
+                                color: context.appColors.subtleBorder,
                                 width: 1,
                               ),
                             ),
@@ -495,7 +495,7 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
                                 style: GoogleFonts.anton(
                                   textStyle: TextStyle(
                                     fontSize: 16.sp,
-                                    color: Colors.white,
+                                    color: context.appColors.onSurface,
                                     letterSpacing: 0.5,
                                     height: 1.2,
                                   ),
@@ -507,7 +507,7 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
                                 style: GoogleFonts.jetBrainsMono(
                                   textStyle: TextStyle(
                                     fontSize: 11.sp,
-                                    color: const Color(0xFFC4C9AC),
+                                    color: context.appColors.mutedText,
                                   ),
                                 ),
                               ),
@@ -518,7 +518,7 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
                                   textStyle: TextStyle(
                                     fontSize: 10.sp,
                                     fontWeight: FontWeight.bold,
-                                    color: AppTheme.error,
+                                    color: context.appColors.error,
                                   ),
                                 ),
                               ),
@@ -546,20 +546,20 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
                                       content: Text(
                                         'Membership renewed successfully',
                                         style: TextStyle(
-                                          color: AppTheme.onPrimary,
+                                          color: context.appColors.onPrimary,
                                           fontSize: 13.sp,
                                         ),
                                       ),
-                                      backgroundColor: AppTheme.primary,
+                                      backgroundColor: context.appColors.primary,
                                       behavior: SnackBarBehavior.floating,
                                     ),
                                   );
                                 }
                               },
                               style: TextButton.styleFrom(
-                                foregroundColor: AppTheme.primary,
+                                foregroundColor: context.appColors.primary,
                                 backgroundColor:
-                                    AppTheme.primary.withValues(alpha: 0.1),
+                                    context.appColors.primary.withValues(alpha: 0.1),
                                 minimumSize: Size(48.w, 48.h),
                                 padding: EdgeInsets.symmetric(horizontal: 10.w),
                                 shape: RoundedRectangleBorder(
@@ -621,7 +621,7 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
                       Padding(
                         padding: EdgeInsets.symmetric(horizontal: 16.w),
                         child: Divider(
-                          color: Colors.white.withValues(alpha: 0.05),
+                          color: context.appColors.divider,
                           height: 1,
                         ),
                       ),
@@ -636,14 +636,14 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
                                   child: _buildInfoItem(
                                     'Plan type',
                                     planName.toUpperCase(),
-                                    AppTheme.onSurface,
+                                    context.appColors.onSurface,
                                   ),
                                 ),
                                 Expanded(
                                   child: _buildInfoItem(
                                     'Membership Fee',
                                     '₹${member.membershipFees.toStringAsFixed(0)}',
-                                    AppTheme.primary,
+                                    context.appColors.primary,
                                   ),
                                 ),
                               ],
@@ -655,7 +655,7 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
                                   child: _buildInfoItem(
                                     'Expired On',
                                     expiryText,
-                                    AppTheme.error,
+                                    context.appColors.error,
                                   ),
                                 ),
                                 Expanded(
@@ -664,7 +664,7 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
                                     member.contactNumber.isNotEmpty
                                         ? member.contactNumber
                                         : 'N/A',
-                                    AppTheme.onSurface,
+                                    context.appColors.onSurface,
                                   ),
                                 ),
                               ],
@@ -692,13 +692,13 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
         .join()
         .toUpperCase();
     return Container(
-      color: const Color(0xFF3A1F1F),
+      color: context.appColors.error.withValues(alpha: 0.14),
       child: Center(
         child: Text(
           initials.isNotEmpty ? initials : '?',
           style: GoogleFonts.anton(
             fontSize: 18.sp,
-            color: AppTheme.error,
+            color: context.appColors.error,
             letterSpacing: 1,
           ),
         ),
@@ -714,7 +714,7 @@ class _InactiveMembersScreenState extends ConsumerState<InactiveMembersScreen>
           label.toUpperCase(),
           style: GoogleFonts.jetBrainsMono(
             fontSize: 9.sp,
-            color: AppTheme.mutedText,
+            color: context.appColors.mutedText,
             fontWeight: FontWeight.bold,
           ),
         ),

@@ -36,12 +36,12 @@ class _ExpiredAnalyticsScreenState
     extends ConsumerState<ExpiredAnalyticsScreen>
     with AutomaticKeepAliveClientMixin {
   static const List<ExpiryRange> _expiryRanges = [
-    ExpiryRange('All', 1, 90),
+    ExpiryRange('All', 1, 89),
     ExpiryRange('1–10 days', 1, 10),
     ExpiryRange('11–20 days', 11, 20),
     ExpiryRange('21–30 days', 21, 30),
     ExpiryRange('31–60 days', 31, 60),
-    ExpiryRange('61–90 days', 61, 90),
+    ExpiryRange('61–89 days', 61, 89),
   ];
 
   final TextEditingController _searchController = TextEditingController();
@@ -119,7 +119,7 @@ class _ExpiredAnalyticsScreenState
           // Filter Chips
           Container(
             height: 44.h,
-            color: AppTheme.background,
+            color: context.appColors.background,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
@@ -135,13 +135,13 @@ class _ExpiredAnalyticsScreenState
 
           // Info Banner
           Container(
-            color: AppTheme.background,
+            color: context.appColors.background,
             padding: EdgeInsets.fromLTRB(12.w, 4.h, 12.w, 12.h),
             child: Container(
               width: double.infinity,
               padding: EdgeInsets.all(12.w),
               decoration: BoxDecoration(
-                color: AppTheme.surfaceContainerLow,
+                color: context.appColors.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(4.w),
                 border: Border.all(
                   color: Colors.red.withValues(alpha: 0.2),
@@ -155,7 +155,7 @@ class _ExpiredAnalyticsScreenState
                     children: [
                       Icon(
                         Icons.warning_amber_rounded,
-                        color: AppTheme.error,
+                        color: context.appColors.error,
                         size: 18.w,
                       ),
                       SizedBox(width: 6.w),
@@ -165,7 +165,7 @@ class _ExpiredAnalyticsScreenState
                           style: GoogleFonts.jetBrainsMono(
                             fontSize: 13.sp,
                             fontWeight: FontWeight.bold,
-                            color: AppTheme.error,
+                            color: context.appColors.error,
                           ),
                         ),
                       ),
@@ -173,7 +173,7 @@ class _ExpiredAnalyticsScreenState
                         icon: Icon(
                           Icons.restart_alt_rounded,
                           size: 18.w,
-                          color: AppTheme.mutedText,
+                          color: context.appColors.mutedText,
                         ),
                         tooltip: 'Reset Sent',
                         onPressed: bulkStatus.running
@@ -182,7 +182,7 @@ class _ExpiredAnalyticsScreenState
                         style: IconButton.styleFrom(
                           minimumSize: Size(36.w, 36.h),
                           padding: EdgeInsets.all(6.w),
-                          backgroundColor: Colors.white.withValues(alpha: 0.05),
+                          backgroundColor: context.appColors.divider,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(6.w),
                           ),
@@ -194,10 +194,10 @@ class _ExpiredAnalyticsScreenState
                             ? null
                             : () => _openBulkSendSheet(selectedRange),
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppTheme.primary,
-                          foregroundColor: AppTheme.onPrimary,
+                          backgroundColor: context.appColors.primary,
+                          foregroundColor: context.appColors.onPrimary,
                           disabledBackgroundColor:
-                              AppTheme.primary.withValues(alpha: 0.3),
+                              context.appColors.primary.withValues(alpha: 0.3),
                           minimumSize: Size(0, 36.h),
                           padding: EdgeInsets.symmetric(
                             horizontal: 10.w,
@@ -225,7 +225,7 @@ class _ExpiredAnalyticsScreenState
                         : 'Showing members expired in: ${selectedRange.label.toUpperCase()}',
                     style: TextStyle(
                       fontSize: 12.sp,
-                      color: AppTheme.mutedText,
+                      color: context.appColors.mutedText,
                     ),
                   ),
                 ],
@@ -242,8 +242,8 @@ class _ExpiredAnalyticsScreenState
           // List
           Expanded(
             child: ExpressiveRefreshIndicator(
-              color: AppTheme.primary,
-              backgroundColor: AppTheme.surfaceContainerLow,
+              color: context.appColors.primary,
+              backgroundColor: context.appColors.surfaceContainerLow,
               onRefresh: _refresh,
               child: AnimatedSwitcher(
                 duration: AppMotion.duration(context, AppMotion.medium),
@@ -260,14 +260,14 @@ class _ExpiredAnalyticsScreenState
                                   Icon(
                                     Icons.check_circle_outline,
                                     size: 56.w,
-                                    color: AppTheme.mutedText,
+                                    color: context.appColors.mutedText,
                                   ),
                                   SizedBox(height: 12.h),
                                   Text(
                                     'No expired members',
                                     style: TextStyle(
                                       fontSize: 14.sp,
-                                      color: AppTheme.mutedText,
+                                      color: context.appColors.mutedText,
                                     ),
                                   ),
                                 ],
@@ -329,7 +329,7 @@ class _ExpiredAnalyticsScreenState
         }
       },
       child: Scaffold(
-        backgroundColor: AppTheme.background,
+        backgroundColor: context.appColors.background,
         appBar: _buildAppBar(filteredMembers),
         body: AnimatedSwitcher(
           duration: AppMotion.duration(context, AppMotion.medium),
@@ -359,13 +359,13 @@ class _ExpiredAnalyticsScreenState
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.error_outline, size: 56.w, color: AppTheme.error),
+            Icon(Icons.error_outline, size: 56.w, color: context.appColors.error),
             SizedBox(height: 16.h),
             Text(
               'Failed to load expired members',
               style: GoogleFonts.anton(
                 fontSize: 18.sp,
-                color: Colors.white,
+                color: context.appColors.onSurface,
                 letterSpacing: 1,
               ),
             ),
@@ -373,13 +373,13 @@ class _ExpiredAnalyticsScreenState
             Text(
               error,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13.sp, color: AppTheme.mutedText),
+              style: TextStyle(fontSize: 13.sp, color: context.appColors.mutedText),
             ),
             SizedBox(height: 24.h),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primary,
-                foregroundColor: AppTheme.onPrimary,
+                backgroundColor: context.appColors.primary,
+                foregroundColor: context.appColors.onPrimary,
                 minimumSize: Size(48.w, 48.h),
                 padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 10.h),
               ),
@@ -412,7 +412,7 @@ class _ExpiredAnalyticsScreenState
 
             return AppBar(
               leading: IconButton(
-                icon: const Icon(Icons.close_rounded, color: Colors.white),
+                icon: Icon(Icons.close_rounded, color: context.appColors.onSurface),
                 tooltip: 'Cancel selection',
                 onPressed: _exitSelectionMode,
               ),
@@ -426,7 +426,7 @@ class _ExpiredAnalyticsScreenState
                 child: Divider(
                   height: 1.h,
                   thickness: 1.h,
-                  color: Colors.white.withValues(alpha: 0.05),
+                  color: context.appColors.divider,
                 ),
               ),
               actions: [
@@ -440,8 +440,8 @@ class _ExpiredAnalyticsScreenState
                       fontSize: 11.sp,
                       fontWeight: FontWeight.bold,
                       color: eligibleIds.isEmpty
-                          ? AppTheme.mutedText
-                          : AppTheme.primary,
+                          ? context.appColors.mutedText
+                          : context.appColors.primary,
                     ),
                   ),
                 ),
@@ -461,14 +461,14 @@ class _ExpiredAnalyticsScreenState
                 controller: _searchController,
                 autofocus: true,
                 style: GoogleFonts.jetBrainsMono(
-                  color: Colors.white,
+                  color: context.appColors.onSurface,
                   fontSize: 13.sp,
                   fontWeight: FontWeight.bold,
                 ),
                 decoration: InputDecoration(
                   hintText: 'SEARCH BY NAME OR PHONE...',
                   hintStyle: GoogleFonts.jetBrainsMono(
-                    color: AppTheme.mutedText,
+                    color: context.appColors.mutedText,
                     fontSize: 12.sp,
                   ),
                   border: InputBorder.none,
@@ -498,7 +498,7 @@ class _ExpiredAnalyticsScreenState
         child: Divider(
           height: 1.h,
           thickness: 1.h,
-          color: Colors.white.withValues(alpha: 0.05),
+          color: context.appColors.divider,
         ),
       ),
       actions: [
@@ -509,7 +509,7 @@ class _ExpiredAnalyticsScreenState
               _isSearching ? Icons.close : Icons.search,
               key: ValueKey(_isSearching),
               size: 20.w,
-              color: AppTheme.primary,
+              color: context.appColors.primary,
             ),
           ),
           onPressed: _toggleSearch,
@@ -585,9 +585,9 @@ class _ExpiredAnalyticsScreenState
       SnackBar(
         content: Text(
           'Member has no phone number',
-          style: TextStyle(fontSize: 13.sp, color: Colors.white),
+          style: TextStyle(fontSize: 13.sp, color: context.appColors.onSurface),
         ),
-        backgroundColor: AppTheme.surfaceContainer,
+        backgroundColor: context.appColors.surfaceContainer,
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
       ),
@@ -608,7 +608,7 @@ class _ExpiredAnalyticsScreenState
         SnackBar(
           content: Text(
             friendlyErrorMessage(e, tag: 'BulkSendSelection'),
-            style: const TextStyle(color: Colors.white),
+            style: TextStyle(color: context.appColors.onSurface),
           ),
           backgroundColor: Colors.red.shade700,
           behavior: SnackBarBehavior.floating,
@@ -637,10 +637,10 @@ class _ExpiredAnalyticsScreenState
       child: Container(
         padding: EdgeInsets.fromLTRB(14.w, 10.h, 14.w, 12.h),
         decoration: BoxDecoration(
-          color: AppTheme.surfaceContainer,
+          color: context.appColors.surfaceContainer,
           border: Border(
             top: BorderSide(
-              color: Colors.white.withValues(alpha: 0.08),
+              color: context.appColors.subtleBorder,
               width: 1,
             ),
           ),
@@ -659,7 +659,7 @@ class _ExpiredAnalyticsScreenState
                     style: GoogleFonts.jetBrainsMono(
                       fontSize: 11.sp,
                       fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                      color: context.appColors.onSurface,
                     ),
                   ),
                   if (alreadySentCount > 0) ...[
@@ -668,7 +668,7 @@ class _ExpiredAnalyticsScreenState
                       'Includes $alreadySentCount already sent',
                       style: TextStyle(
                         fontSize: 11.sp,
-                        color: AppTheme.mutedText,
+                        color: context.appColors.mutedText,
                       ),
                     ),
                   ],
@@ -681,10 +681,10 @@ class _ExpiredAnalyticsScreenState
                   ? () => _sendSelectedBulk(visibleSelectedIds)
                   : null,
               style: FilledButton.styleFrom(
-                backgroundColor: AppTheme.primary,
-                foregroundColor: AppTheme.onPrimary,
+                backgroundColor: context.appColors.primary,
+                foregroundColor: context.appColors.onPrimary,
                 disabledBackgroundColor:
-                    AppTheme.primary.withValues(alpha: 0.25),
+                    context.appColors.primary.withValues(alpha: 0.25),
                 minimumSize: Size(0, 42.h),
                 padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 8.h),
                 shape: RoundedRectangleBorder(
@@ -695,9 +695,9 @@ class _ExpiredAnalyticsScreenState
                   ? SizedBox(
                       width: 14.w,
                       height: 14.w,
-                      child: const CircularProgressIndicator(
+                      child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: AppTheme.onPrimary,
+                        color: context.appColors.onPrimary,
                       ),
                     )
                   : Icon(Icons.send_rounded, size: 15.w),
@@ -717,7 +717,7 @@ class _ExpiredAnalyticsScreenState
 
   Widget _buildFilterChip(ExpiryRange range, ExpiryRange selectedRange) {
     final isSelected = selectedRange == range;
-    const accentColor = AppTheme.primary;
+    final accentColor = context.appColors.primary;
     return InkWell(
       onTap: () => ref.read(expiredRangeFilterProvider.notifier).state = range,
       borderRadius: BorderRadius.circular(20.w),
@@ -729,12 +729,12 @@ class _ExpiredAnalyticsScreenState
         decoration: BoxDecoration(
           color: isSelected
               ? accentColor.withValues(alpha: 0.16)
-              : AppTheme.surfaceContainerLow,
+              : context.appColors.surfaceContainerLow,
           borderRadius: BorderRadius.circular(20.w),
           border: Border.all(
             color: isSelected
                 ? accentColor
-                : Colors.white.withValues(alpha: 0.08),
+                : context.appColors.subtleBorder,
             width: 1,
           ),
         ),
@@ -744,7 +744,7 @@ class _ExpiredAnalyticsScreenState
             style: GoogleFonts.jetBrainsMono(
               fontSize: 11.sp,
               fontWeight: FontWeight.bold,
-              color: isSelected ? accentColor : AppTheme.onSurface,
+              color: isSelected ? accentColor : context.appColors.onSurface,
             ),
           ),
         ),
@@ -772,12 +772,12 @@ class _ExpiredAnalyticsScreenState
       margin: EdgeInsets.only(bottom: 8.h),
       decoration: BoxDecoration(
         color: isSelected
-            ? AppTheme.primary.withValues(alpha: 0.08)
-            : AppTheme.surfaceContainer,
+            ? context.appColors.primary.withValues(alpha: 0.08)
+            : context.appColors.surfaceContainer,
         border: Border.all(
           color: isSelected
-              ? AppTheme.primary
-              : Colors.white.withValues(alpha: 0.08),
+              ? context.appColors.primary
+              : context.appColors.subtleBorder,
           width: isSelected ? 1.5 : 1,
         ),
         borderRadius: BorderRadius.circular(8.w),
@@ -820,7 +820,7 @@ class _ExpiredAnalyticsScreenState
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(4.w),
                           border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.1),
+                            color: context.appColors.subtleBorder,
                             width: 1,
                           ),
                         ),
@@ -858,7 +858,7 @@ class _ExpiredAnalyticsScreenState
                             style: GoogleFonts.anton(
                               textStyle: TextStyle(
                                 fontSize: 15.sp,
-                                color: Colors.white,
+                                color: context.appColors.onSurface,
                                 letterSpacing: 0.5,
                                 height: 1.2,
                               ),
@@ -872,20 +872,22 @@ class _ExpiredAnalyticsScreenState
                             style: GoogleFonts.jetBrainsMono(
                               textStyle: TextStyle(
                                 fontSize: 10.5.sp,
-                                color: const Color(0xFFC4C9AC),
+                                color: context.appColors.mutedText,
                               ),
                             ),
                           ),
                           SizedBox(height: 2.h),
                           Text(
-                            'EXPIRED: $daysExpired DAYS AGO',
+                            expiryDate == null
+                                ? 'EXPIRY DATE NOT SET'
+                                : 'EXPIRED: $daysExpired DAYS AGO',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.jetBrainsMono(
                               textStyle: TextStyle(
                                 fontSize: 10.sp,
                                 fontWeight: FontWeight.bold,
-                                color: AppTheme.error,
+                                color: context.appColors.error,
                               ),
                             ),
                           ),
@@ -903,10 +905,10 @@ class _ExpiredAnalyticsScreenState
                               : Icons.radio_button_unchecked_rounded,
                           size: 24.w,
                           color: isSelected
-                              ? AppTheme.primary
+                              ? context.appColors.primary
                               : (member.contactNumber.isEmpty
-                                  ? AppTheme.mutedText.withValues(alpha: 0.3)
-                                  : AppTheme.mutedText),
+                                  ? context.appColors.mutedText.withValues(alpha: 0.3)
+                                  : context.appColors.mutedText),
                         ),
                       )
                     else
@@ -917,7 +919,7 @@ class _ExpiredAnalyticsScreenState
                             icon: Icon(
                               Icons.autorenew_rounded,
                               size: 19.w,
-                              color: AppTheme.primary,
+                              color: context.appColors.primary,
                             ),
                             tooltip: 'Renew Membership',
                             onPressed: () async {
@@ -936,10 +938,10 @@ class _ExpiredAnalyticsScreenState
                                       'Membership renewed successfully',
                                       style: TextStyle(
                                         fontSize: 13.sp,
-                                        color: AppTheme.onPrimary,
+                                        color: context.appColors.onPrimary,
                                       ),
                                     ),
-                                    backgroundColor: AppTheme.primary,
+                                    backgroundColor: context.appColors.primary,
                                     behavior: SnackBarBehavior.floating,
                                   ),
                                 );
@@ -949,7 +951,7 @@ class _ExpiredAnalyticsScreenState
                               minimumSize: Size(40.w, 40.h),
                               padding: EdgeInsets.all(8.w),
                               backgroundColor:
-                                  AppTheme.primary.withValues(alpha: 0.1),
+                                  context.appColors.primary.withValues(alpha: 0.1),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(6.w),
                               ),
@@ -961,7 +963,7 @@ class _ExpiredAnalyticsScreenState
                               icon: WhatsAppIcon(
                                 size: 19.w,
                                 color: isSent
-                                    ? AppTheme.mutedText
+                                    ? context.appColors.mutedText
                                     : const Color(0xFF25D366),
                               ),
                               tooltip: isSent
@@ -975,7 +977,7 @@ class _ExpiredAnalyticsScreenState
                                 minimumSize: Size(40.w, 40.h),
                                 padding: EdgeInsets.all(8.w),
                                 backgroundColor: (isSent
-                                        ? AppTheme.mutedText
+                                        ? context.appColors.mutedText
                                         : const Color(0xFF25D366))
                                     .withValues(alpha: 0.1),
                                 shape: RoundedRectangleBorder(
@@ -1006,7 +1008,7 @@ class _ExpiredAnalyticsScreenState
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: 16.w),
                     child: Divider(
-                      color: Colors.white.withValues(alpha: 0.05),
+                      color: context.appColors.divider,
                       height: 1,
                     ),
                   ),
@@ -1021,14 +1023,14 @@ class _ExpiredAnalyticsScreenState
                               child: _buildInfoItem(
                                 'Plan Type',
                                 planName.toUpperCase(),
-                                AppTheme.onSurface,
+                                context.appColors.onSurface,
                               ),
                             ),
                             Expanded(
                               child: _buildInfoItem(
                                 'Membership Fee',
                                 '₹${member.membershipFees.toStringAsFixed(0)}',
-                                AppTheme.primary,
+                                context.appColors.primary,
                               ),
                             ),
                           ],
@@ -1042,7 +1044,7 @@ class _ExpiredAnalyticsScreenState
                                 expiryDate != null
                                     ? GymDateUtils.formatDisplayDate(expiryDate)
                                     : 'N/A',
-                                AppTheme.error,
+                                context.appColors.error,
                               ),
                             ),
                             Expanded(
@@ -1051,7 +1053,7 @@ class _ExpiredAnalyticsScreenState
                                 member.contactNumber.isNotEmpty
                                     ? member.contactNumber
                                     : 'N/A',
-                                AppTheme.onSurface,
+                                context.appColors.onSurface,
                               ),
                             ),
                           ],
@@ -1079,12 +1081,12 @@ class _ExpiredAnalyticsScreenState
         .join()
         .toUpperCase();
     return Container(
-      color: const Color(0xFF3A1F1F),
+      color: context.appColors.error.withValues(alpha: 0.14),
       child: Center(
         child: Text(
           initials.isNotEmpty ? initials : '?',
           style: GoogleFonts.anton(
-            color: AppTheme.error,
+            color: context.appColors.error,
             fontWeight: FontWeight.w600,
             fontSize: 18.sp,
             letterSpacing: 1,
@@ -1102,18 +1104,18 @@ class _ExpiredAnalyticsScreenState
       final confirm = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          backgroundColor: AppTheme.surfaceContainer,
+          backgroundColor: context.appColors.surfaceContainer,
           title: Text(
             'Send message again?',
             style: GoogleFonts.anton(
               fontSize: 18.sp,
-              color: Colors.white,
+              color: context.appColors.onSurface,
               letterSpacing: 0.8,
             ),
           ),
           content: Text(
             'A reminder was already sent to ${member.name} for this expiry date. Do you want to send it again?',
-            style: TextStyle(fontSize: 13.sp, color: AppTheme.onSurface),
+            style: TextStyle(fontSize: 13.sp, color: context.appColors.onSurface),
           ),
           actions: [
             TextButton(
@@ -1121,15 +1123,15 @@ class _ExpiredAnalyticsScreenState
               child: Text(
                 'No',
                 style: GoogleFonts.jetBrainsMono(
-                  color: AppTheme.mutedText,
+                  color: context.appColors.mutedText,
                   fontWeight: FontWeight.bold,
                 ),
               ),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: AppTheme.primary,
-                foregroundColor: AppTheme.onPrimary,
+                backgroundColor: context.appColors.primary,
+                foregroundColor: context.appColors.onPrimary,
               ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: Text(
@@ -1158,18 +1160,18 @@ class _ExpiredAnalyticsScreenState
     final confirm = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppTheme.surfaceContainer,
+        backgroundColor: context.appColors.surfaceContainer,
         title: Text(
           'Reset Sent Status?',
           style: GoogleFonts.anton(
             fontSize: 18.sp,
-            color: Colors.white,
+            color: context.appColors.onSurface,
             letterSpacing: 0.8,
           ),
         ),
         content: Text(
           'This will clear all sent reminder markers so expired members can be included in bulk sends again.',
-          style: TextStyle(fontSize: 13.sp, color: AppTheme.onSurface),
+          style: TextStyle(fontSize: 13.sp, color: context.appColors.onSurface),
         ),
         actions: [
           TextButton(
@@ -1177,15 +1179,15 @@ class _ExpiredAnalyticsScreenState
             child: Text(
               'Cancel',
               style: GoogleFonts.jetBrainsMono(
-                color: AppTheme.mutedText,
+                color: context.appColors.mutedText,
                 fontWeight: FontWeight.bold,
               ),
             ),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: AppTheme.error,
-              foregroundColor: AppTheme.onPrimary,
+              backgroundColor: context.appColors.error,
+              foregroundColor: context.appColors.onPrimary,
             ),
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: Text(
@@ -1205,9 +1207,9 @@ class _ExpiredAnalyticsScreenState
         SnackBar(
           content: Text(
             'Sent reminder markers cleared',
-            style: TextStyle(fontSize: 13.sp, color: AppTheme.onPrimary),
+            style: TextStyle(fontSize: 13.sp, color: context.appColors.onPrimary),
           ),
-          backgroundColor: AppTheme.primary,
+          backgroundColor: context.appColors.primary,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -1217,7 +1219,7 @@ class _ExpiredAnalyticsScreenState
         SnackBar(
           content: Text(
             'Failed to reset sent status: ${friendlyErrorMessage(e, tag: 'ResetSent')}',
-            style: TextStyle(fontSize: 13.sp, color: Colors.white),
+            style: TextStyle(fontSize: 13.sp, color: context.appColors.onSurface),
           ),
           backgroundColor: Colors.red.shade700,
           behavior: SnackBarBehavior.floating,
@@ -1230,17 +1232,17 @@ class _ExpiredAnalyticsScreenState
     final isRunning = status.running;
     final hasError = status.error != null && status.error!.isNotEmpty;
     final accentColor = hasError
-        ? AppTheme.error
-        : (isRunning ? AppTheme.primary : const Color(0xFF25D366));
+        ? context.appColors.error
+        : (isRunning ? context.appColors.primary : const Color(0xFF25D366));
 
     return Container(
-      color: AppTheme.background,
+      color: context.appColors.background,
       padding: EdgeInsets.fromLTRB(12.w, 0, 12.w, 12.h),
       child: Container(
         width: double.infinity,
         padding: EdgeInsets.all(12.w),
         decoration: BoxDecoration(
-          color: AppTheme.surfaceContainerLow,
+          color: context.appColors.surfaceContainerLow,
           borderRadius: BorderRadius.circular(6.w),
           border: Border.all(
             color: accentColor.withValues(alpha: 0.35),
@@ -1291,7 +1293,7 @@ class _ExpiredAnalyticsScreenState
                     icon: Icon(
                       Icons.close,
                       size: 16.w,
-                      color: AppTheme.mutedText,
+                      color: context.appColors.mutedText,
                     ),
                   ),
               ],
@@ -1307,7 +1309,7 @@ class _ExpiredAnalyticsScreenState
                   return LinearProgressIndicator(
                     value: value,
                     minHeight: 6.h,
-                    backgroundColor: Colors.white.withValues(alpha: 0.08),
+                    backgroundColor: context.appColors.subtleBorder,
                     valueColor: AlwaysStoppedAnimation<Color>(accentColor),
                   );
                 },
@@ -1329,7 +1331,7 @@ class _ExpiredAnalyticsScreenState
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 11.sp,
-                      color: hasError ? AppTheme.error : AppTheme.mutedText,
+                      color: hasError ? context.appColors.error : context.appColors.mutedText,
                     ),
                   ),
                 ),
@@ -1338,7 +1340,7 @@ class _ExpiredAnalyticsScreenState
                     'Failed: ${status.failed} • Skipped: ${status.skipped}',
                     style: GoogleFonts.jetBrainsMono(
                       fontSize: 10.sp,
-                      color: AppTheme.mutedText,
+                      color: context.appColors.mutedText,
                     ),
                   ),
               ],
@@ -1353,7 +1355,7 @@ class _ExpiredAnalyticsScreenState
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.surfaceContainerLow,
+      backgroundColor: context.appColors.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16.w)),
       ),
@@ -1375,7 +1377,7 @@ class _ExpiredAnalyticsScreenState
           label.toUpperCase(),
           style: GoogleFonts.jetBrainsMono(
             fontSize: 9.sp,
-            color: AppTheme.mutedText,
+            color: context.appColors.mutedText,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -1497,7 +1499,7 @@ class _BulkSendBottomSheetState extends ConsumerState<_BulkSendBottomSheet> {
                 width: 36.w,
                 height: 4.h,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
+                  color: context.appColors.outline,
                   borderRadius: BorderRadius.circular(2.w),
                 ),
               ),
@@ -1507,7 +1509,7 @@ class _BulkSendBottomSheetState extends ConsumerState<_BulkSendBottomSheet> {
               'BULK WHATSAPP REMINDERS',
               style: GoogleFonts.anton(
                 fontSize: 18.sp,
-                color: Colors.white,
+                color: context.appColors.onSurface,
                 letterSpacing: 1.2,
               ),
             ),
@@ -1517,7 +1519,7 @@ class _BulkSendBottomSheetState extends ConsumerState<_BulkSendBottomSheet> {
               style: GoogleFonts.jetBrainsMono(
                 fontSize: 12.sp,
                 fontWeight: FontWeight.bold,
-                color: AppTheme.primary,
+                color: context.appColors.primary,
               ),
             ),
             SizedBox(height: 14.h),
@@ -1526,7 +1528,7 @@ class _BulkSendBottomSheetState extends ConsumerState<_BulkSendBottomSheet> {
               style: GoogleFonts.jetBrainsMono(
                 fontSize: 10.sp,
                 fontWeight: FontWeight.bold,
-                color: AppTheme.mutedText,
+                color: context.appColors.mutedText,
               ),
             ),
             SizedBox(height: 8.h),
@@ -1544,19 +1546,19 @@ class _BulkSendBottomSheetState extends ConsumerState<_BulkSendBottomSheet> {
                         _submitError = null;
                       });
                     },
-                    selectedColor: AppTheme.primary.withValues(alpha: 0.18),
-                    backgroundColor: AppTheme.surfaceContainer,
+                    selectedColor: context.appColors.primary.withValues(alpha: 0.18),
+                    backgroundColor: context.appColors.surfaceContainer,
                     side: BorderSide(
                       color: _selectedRange == range
-                          ? AppTheme.primary
-                          : Colors.white.withValues(alpha: 0.08),
+                          ? context.appColors.primary
+                          : context.appColors.subtleBorder,
                     ),
                     labelStyle: GoogleFonts.jetBrainsMono(
                       fontSize: 11.sp,
                       fontWeight: FontWeight.bold,
                       color: _selectedRange == range
-                          ? AppTheme.primary
-                          : AppTheme.onSurface,
+                          ? context.appColors.primary
+                          : context.appColors.onSurface,
                     ),
                   ),
               ],
@@ -1567,7 +1569,7 @@ class _BulkSendBottomSheetState extends ConsumerState<_BulkSendBottomSheet> {
               style: GoogleFonts.jetBrainsMono(
                 fontSize: 10.sp,
                 fontWeight: FontWeight.bold,
-                color: AppTheme.mutedText,
+                color: context.appColors.mutedText,
               ),
             ),
             SizedBox(height: 8.h),
@@ -1585,19 +1587,19 @@ class _BulkSendBottomSheetState extends ConsumerState<_BulkSendBottomSheet> {
                         _submitError = null;
                       });
                     },
-                    selectedColor: AppTheme.primary.withValues(alpha: 0.18),
-                    backgroundColor: AppTheme.surfaceContainer,
+                    selectedColor: context.appColors.primary.withValues(alpha: 0.18),
+                    backgroundColor: context.appColors.surfaceContainer,
                     side: BorderSide(
                       color: _selectedChunk == option
-                          ? AppTheme.primary
-                          : Colors.white.withValues(alpha: 0.08),
+                          ? context.appColors.primary
+                          : context.appColors.subtleBorder,
                     ),
                     labelStyle: GoogleFonts.jetBrainsMono(
                       fontSize: 11.sp,
                       fontWeight: FontWeight.bold,
                       color: _selectedChunk == option
-                          ? AppTheme.primary
-                          : AppTheme.onSurface,
+                          ? context.appColors.primary
+                          : context.appColors.onSurface,
                     ),
                   ),
               ],
@@ -1609,7 +1611,7 @@ class _BulkSendBottomSheetState extends ConsumerState<_BulkSendBottomSheet> {
                   : 'No unsent expired members with phone numbers in this filter',
               style: TextStyle(
                 fontSize: 12.sp,
-                color: AppTheme.mutedText,
+                color: context.appColors.mutedText,
               ),
             ),
             SizedBox(height: 16.h),
@@ -1619,15 +1621,15 @@ class _BulkSendBottomSheetState extends ConsumerState<_BulkSendBottomSheet> {
                 margin: EdgeInsets.only(bottom: 12.h),
                 padding: EdgeInsets.all(10.w),
                 decoration: BoxDecoration(
-                  color: AppTheme.error.withValues(alpha: 0.12),
+                  color: context.appColors.error.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8.w),
                   border: Border.all(
-                    color: AppTheme.error.withValues(alpha: 0.4),
+                    color: context.appColors.error.withValues(alpha: 0.4),
                   ),
                 ),
                 child: Text(
                   _submitError!,
-                  style: TextStyle(fontSize: 12.sp, color: AppTheme.error),
+                  style: TextStyle(fontSize: 12.sp, color: context.appColors.error),
                 ),
               ),
             ],
@@ -1657,10 +1659,10 @@ class _BulkSendBottomSheetState extends ConsumerState<_BulkSendBottomSheet> {
                         }
                       },
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.primary,
-                  foregroundColor: AppTheme.onPrimary,
+                  backgroundColor: context.appColors.primary,
+                  foregroundColor: context.appColors.onPrimary,
                   disabledBackgroundColor:
-                      AppTheme.primary.withValues(alpha: 0.25),
+                      context.appColors.primary.withValues(alpha: 0.25),
                   minimumSize: Size(double.infinity, 48.h),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8.w),
@@ -1670,9 +1672,9 @@ class _BulkSendBottomSheetState extends ConsumerState<_BulkSendBottomSheet> {
                     ? SizedBox(
                         width: 18.w,
                         height: 18.w,
-                        child: const CircularProgressIndicator(
+                        child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: AppTheme.onPrimary,
+                          color: context.appColors.onPrimary,
                         ),
                       )
                     : Text(

@@ -4,6 +4,7 @@ import 'package:classes/features/members/presentation/widgets/member_card.dart';
 import 'package:classes/features/members/presentation/widgets/status_badge.dart';
 import 'package:classes/features/whatsapp/presentation/widgets/whatsapp_icon.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -19,17 +20,19 @@ void main() {
   }
 
   Widget wrapWithApp(Widget child) {
-    return ScreenUtilInit(
-      designSize: const Size(390, 844),
-      minTextAdapt: true,
-      builder: (context, _) {
-        return MaterialApp(
-          theme: AppTheme.darkTheme,
-          home: Scaffold(
-            body: Center(child: child),
-          ),
-        );
-      },
+    return ProviderScope(
+      child: ScreenUtilInit(
+        designSize: const Size(390, 844),
+        minTextAdapt: true,
+        builder: (context, _) {
+          return MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: Scaffold(
+              body: Center(child: child),
+            ),
+          );
+        },
+      ),
     );
   }
 

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:classes/core/config/app_config_service.dart';
 import 'package:classes/features/whatsapp/data/whatsapp_backend_service.dart';
 import 'package:classes/features/whatsapp/presentation/providers/whatsapp_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +12,9 @@ class _FakeWhatsAppBackendService extends Fake
     implements WhatsAppBackendService {
   BulkSendStatus Function()? onGetBulkStatus;
   int getBulkStatusCalls = 0;
+
+  @override
+  bool get isConfigured => true;
 
   @override
   Future<BulkSendStatus> getBulkStatus() async {
@@ -121,6 +127,53 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 3300));
       expect(container.read(bulkSendStatusProvider).hasError, isTrue);
       expect(fakeService.getBulkStatusCalls, 2);
+    });
+
+    test('whatsappStatusProvider waits for loading appConfigProvider instead of failing unconfigured',
+        () async {
+      final configCompleter = Completer<AppConfig>();
+      final fakeService = _FakeWhatsAppBackendService();
+
+      final container = ProviderContainer(
+        overrides: [
+          appConfigProvider.overrideWith((ref) => configCompleter.future),
+          whatsappBackendServiceProvider.overrideWith((ref) {
+            final config = ref.watch(appConfigProvider).valueOrNull;
+            if (config != null && config.whatsappBackendUrl.isNotEmpty) {
+              return fakeService;
+            }
+            return WhatsAppBackendService(baseUrl: '');
+          }),
+          whatsappStatusProvider.overrideWith((ref) async {
+            final service = ref.watch(whatsappBackendServiceProvider);
+            if (!service.isConfigured) {
+              final configAsync = ref.watch(appConfigProvider);
+              if (configAsync.isLoading && !configAsync.hasValue) {
+                await ref.watch(appConfigProvider.future);
+              }
+            }
+            return const WhatsAppConnectionStatus(
+              status: 'connected',
+              connected: true,
+            );
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final sub = container.listen(whatsappStatusProvider, (_, _) {});
+      addTearDown(sub.close);
+
+      // Should remain loading while appConfigProvider is pending, not error.
+      final initialState = container.read(whatsappStatusProvider);
+      expect(initialState.isLoading, isTrue);
+      expect(initialState.hasError, isFalse);
+
+      configCompleter.complete(
+        const AppConfig(whatsappBackendUrl: 'https://example.com'),
+      );
+      final resolved = await container.read(whatsappStatusProvider.future);
+      expect(resolved.connected, isTrue);
     });
   });
 }

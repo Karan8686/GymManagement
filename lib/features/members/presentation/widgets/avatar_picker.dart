@@ -44,13 +44,13 @@ class AvatarPicker extends StatelessWidget {
               height: size,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppTheme.surfaceContainer,
+                color: context.appColors.surfaceContainer,
                 border: Border.all(
-                  color: AppTheme.primary.withValues(alpha: 0.4),
+                  color: context.appColors.primary.withValues(alpha: 0.4),
                   width: 1.5,
                 ),
               ),
-              child: ClipOval(child: _buildPreview()),
+              child: ClipOval(child: _buildPreview(context)),
             ),
             if (enabled)
               Positioned(
@@ -61,16 +61,16 @@ class AvatarPicker extends StatelessWidget {
                   height: 30.w,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppTheme.primary,
+                    color: context.appColors.primary,
                     border: Border.all(
-                      color: AppTheme.background,
+                      color: context.appColors.background,
                       width: 2,
                     ),
                   ),
                   child: Icon(
                     Icons.camera_alt_outlined,
                     size: 15.w,
-                    color: AppTheme.onPrimary,
+                    color: context.appColors.onPrimary,
                   ),
                 ),
               ),
@@ -80,7 +80,7 @@ class AvatarPicker extends StatelessWidget {
     );
   }
 
-  Widget _buildPreview() {
+  Widget _buildPreview(BuildContext context) {
     if (imageFile != null) {
       return Image.file(
         imageFile!,
@@ -98,22 +98,22 @@ class AvatarPicker extends StatelessWidget {
           cropFace: true,
         ),
         fit: BoxFit.cover,
-        placeholder: (context, url) => _buildInitials(),
-        errorWidget: (context, url, error) => _buildInitials(),
+        placeholder: (context, url) => _buildInitials(context),
+        errorWidget: (context, url, error) => _buildInitials(context),
       );
     }
 
-    return _buildInitials();
+    return _buildInitials(context);
   }
 
-  Widget _buildInitials() {
+  Widget _buildInitials(BuildContext context) {
     final display = initials.trim().isNotEmpty ? initials.trim() : '?';
     return Center(
       child: Text(
         display.toUpperCase(),
         style: GoogleFonts.anton(
           fontSize: (radius * 0.55).sp,
-          color: AppTheme.primary,
+          color: context.appColors.primary,
           letterSpacing: 1,
         ),
       ),
@@ -123,7 +123,7 @@ class AvatarPicker extends StatelessWidget {
   Future<void> _showSourceSheet(BuildContext context) async {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
-      backgroundColor: AppTheme.surfaceContainer,
+      backgroundColor: context.appColors.surfaceContainer,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(14.w)),
       ),
@@ -135,30 +135,30 @@ class AvatarPicker extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ListTile(
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.camera_alt_outlined,
-                    color: AppTheme.primary,
+                    color: context.appColors.primary,
                   ),
                   title: Text(
                     'Take Photo',
                     style: TextStyle(
                       fontSize: 15.sp,
-                      color: AppTheme.onSurface,
+                      color: context.appColors.onSurface,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
                   onTap: () => Navigator.of(sheetContext).pop(ImageSource.camera),
                 ),
                 ListTile(
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.photo_library_outlined,
-                    color: AppTheme.primary,
+                    color: context.appColors.primary,
                   ),
                   title: Text(
                     'Choose from Gallery',
                     style: TextStyle(
                       fontSize: 15.sp,
-                      color: AppTheme.onSurface,
+                      color: context.appColors.onSurface,
                       fontWeight: FontWeight.w500,
                     ),
                   ),

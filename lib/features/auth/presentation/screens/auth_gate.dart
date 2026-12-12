@@ -17,36 +17,26 @@ class AuthGate extends ConsumerWidget {
     final isAuthenticated = ref.watch(isAuthenticatedProvider);
 
     final Widget currentChild;
-    if (isAuthenticated) {
-      currentChild = const MainShell(key: ValueKey<String>('main_shell'));
-    } else if (authChanges.isLoading) {
-      currentChild = const Scaffold(
-        key: ValueKey<String>('auth_loading'),
-        backgroundColor: AppTheme.background,
-        body: Center(
-          child: ExpressiveLoader(),
-        ),
-      );
-    } else if (authChanges.hasError) {
+    if (authChanges.hasError) {
       currentChild = Scaffold(
         key: const ValueKey<String>('auth_error'),
-        backgroundColor: AppTheme.background,
+        backgroundColor: context.appColors.background,
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   Icons.error_outline,
-                  color: AppTheme.error,
+                  color: context.appColors.error,
                   size: 48,
                 ),
                 const SizedBox(height: 12),
-                const Text(
+                Text(
                   'Authentication check failed',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: context.appColors.onSurface,
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                   ),
@@ -55,14 +45,24 @@ class AuthGate extends ConsumerWidget {
                 ElevatedButton(
                   onPressed: () => ref.invalidate(authStateChangesProvider),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primary,
-                    foregroundColor: AppTheme.onPrimary,
+                    backgroundColor: context.appColors.primary,
+                    foregroundColor: context.appColors.onPrimary,
                   ),
                   child: const Text('RETRY'),
                 ),
               ],
             ),
           ),
+        ),
+      );
+    } else if (isAuthenticated) {
+      currentChild = const MainShell(key: ValueKey<String>('main_shell'));
+    } else if (authChanges.isLoading) {
+      currentChild = Scaffold(
+        key: const ValueKey<String>('auth_loading'),
+        backgroundColor: context.appColors.background,
+        body: const Center(
+          child: ExpressiveLoader(),
         ),
       );
     } else {
@@ -75,7 +75,7 @@ class AuthGate extends ConsumerWidget {
         return FadeThroughTransition(
           animation: primaryAnimation,
           secondaryAnimation: secondaryAnimation,
-          fillColor: AppTheme.background,
+          fillColor: context.appColors.background,
           child: child,
         );
       },

@@ -1,3 +1,4 @@
+import 'package:classes/core/config/gym_plans.dart';
 import 'package:classes/core/supabase/result.dart';
 import 'package:classes/features/import/data/csv_importer.dart';
 import 'package:classes/features/members/domain/member.dart';
@@ -179,6 +180,27 @@ void main() {
       expect(members[0].membershipFees, 1200.0);
       expect(members[1].membershipFees, 1500.5);
       expect(members[2].membershipFees, 0.0);
+    });
+
+    test('resolves planId when matching plans are provided', () {
+      const csv = 'Sr_No,Name,Phone_No,Weight_Month\n'
+          '10,Rahul,9876543210,600\n';
+      const plans = [
+        GymPlan(
+          id: 'plan-uuid-1',
+          key: 'Weight_Month',
+          label: 'Weight Monthly',
+          category: 'Weight',
+          fee: 600,
+          months: 1,
+        ),
+      ];
+
+      final rows = CsvImporter.parseCsv(csv);
+      final members = CsvImporter.csvRowsToMembers(rows, plans: plans);
+
+      expect(members, hasLength(1));
+      expect(members.first.planId, 'plan-uuid-1');
     });
   });
 

@@ -259,6 +259,9 @@ class WhatsAppBackendService {
     }
   }
 
+  /// Whether a non-empty backend URL has been configured.
+  bool get isConfigured => _baseUrl.trim().isNotEmpty;
+
   /// Web QR page URL for linking the gym WhatsApp account.
   String get webQrUrl => _uri('/qr', const {'account': 'gym'}).toString();
 
@@ -580,6 +583,18 @@ class WhatsAppBackendService {
         from += pageSize;
       }
     } on PostgrestException catch (e) {
+      throw WhatsAppBackendException(
+        'Failed to fetch sent reminder logs: ${e.message}',
+      );
+    } on TimeoutException {
+      throw const WhatsAppBackendException(
+        'Timed out while fetching sent reminder logs',
+      );
+    } on SocketException {
+      throw const WhatsAppBackendException(
+        'Unable to reach database for sent reminder logs',
+      );
+    } on http.ClientException catch (e) {
       throw WhatsAppBackendException(
         'Failed to fetch sent reminder logs: ${e.message}',
       );

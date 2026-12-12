@@ -44,6 +44,8 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
   File? _profileImage;
   String? _existingImageUrl;
   bool _initialized = false;
+  bool _plansHydrated = false;
+  bool _planManuallySelected = false;
   bool _isSaving = false;
   String? _planError;
   late final ValueNotifier<bool> _hasChangesNotifier;
@@ -135,7 +137,9 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
         ? GymDateUtils.formatDisplayDate(member.paymentDate!)
         : '';
 
-    final allPlans = ref.read(plansProvider).valueOrNull ?? GymPlans.all;
+    final plansValue = ref.read(plansProvider).valueOrNull;
+    _plansHydrated = plansValue != null;
+    final allPlans = plansValue ?? GymPlans.all;
     final resolvedById = GymPlans.byId(member.planId, plans: allPlans);
     _selectedPlanKey = resolvedById?.key ??
         GymPlans.resolvePlanKey(
@@ -233,11 +237,11 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
       lastDate: lastDate,
       builder: (context, child) => Theme(
         data: Theme.of(context).copyWith(
-          colorScheme: const ColorScheme.dark(
-            primary: AppTheme.primary,
-            onPrimary: AppTheme.onPrimary,
-            surface: AppTheme.surfaceContainerLow,
-            onSurface: Colors.white,
+          colorScheme: Theme.of(context).colorScheme.copyWith(
+            primary: context.appColors.primary,
+            onPrimary: context.appColors.onPrimary,
+            surface: context.appColors.surfaceContainerLow,
+            onSurface: context.appColors.onSurface,
           ),
         ),
         child: child!,
@@ -281,6 +285,44 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
       );
     }
 
+    if (isEdit && _initialized && !_plansHydrated && !_planManuallySelected) {
+      ref.listen<AsyncValue<List<GymPlan>>>(plansProvider, (_, next) {
+        final plans = next.valueOrNull;
+        if (plans == null ||
+            _plansHydrated ||
+            _planManuallySelected ||
+            !mounted) {
+          return;
+        }
+        final existingMember =
+            ref.read(memberDetailProvider(widget.memberId!)).valueOrNull;
+        if (existingMember == null) return;
+        final resolvedById =
+            GymPlans.byId(existingMember.planId, plans: plans);
+        final resolvedKey = resolvedById?.key ??
+            GymPlans.resolvePlanKey(
+              existingMember.rawData,
+              existingMember.membershipFees,
+              plans: plans,
+            );
+        setState(() {
+          _plansHydrated = true;
+          if (resolvedKey != null) {
+            _selectedPlanKey = resolvedKey;
+            _initialPlanKey = resolvedKey;
+            if (_monthsController.text.trim().isEmpty) {
+              final plan = GymPlans.byKey(resolvedKey, plans: plans);
+              if (plan != null) {
+                _monthsController.text = plan.months.toString();
+                _initialMonths = _monthsController.text.trim();
+              }
+            }
+          }
+          _hasChangesNotifier.value = _hasChanges;
+        });
+      });
+    }
+
     final Widget bodyContent;
     if (isEdit && !_initialized) {
       if (detailAsync != null && detailAsync.isLoading) {
@@ -294,13 +336,13 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.error_outline, size: 48.w, color: AppTheme.error),
+                Icon(Icons.error_outline, size: 48.w, color: context.appColors.error),
                 SizedBox(height: 12.h),
                 Text(
                   'Unable to load member details',
                   style: GoogleFonts.anton(
                     fontSize: 16.sp,
-                    color: Colors.white,
+                    color: context.appColors.onSurface,
                     letterSpacing: 0.5,
                   ),
                 ),
@@ -309,8 +351,8 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
                   onPressed: () =>
                       ref.invalidate(memberDetailProvider(widget.memberId!)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primary,
-                    foregroundColor: AppTheme.onPrimary,
+                    backgroundColor: context.appColors.primary,
+                    foregroundColor: context.appColors.onPrimary,
                   ),
                   child: const Text('RETRY'),
                 ),
@@ -395,7 +437,7 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
                       style: GoogleFonts.jetBrainsMono(
                         fontSize: 11.sp,
                         fontWeight: FontWeight.bold,
-                        color: AppTheme.mutedText,
+                        color: context.appColors.mutedText,
                         letterSpacing: 0.5,
                       ),
                     ),
@@ -404,6 +446,7 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
                       selectedPlanKey: _selectedPlanKey,
                       onPlanSelected: (planKey, fee, months) {
                         setState(() {
+                          _planManuallySelected = true;
                           _selectedPlanKey = planKey;
                           _planError = null;
                           _monthsController.text = months.toString();
@@ -417,7 +460,7 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
                       Text(
                         _planError!,
                         style: TextStyle(
-                          color: AppTheme.error,
+                          color: context.appColors.error,
                           fontSize: 12.sp,
                         ),
                       ),
@@ -478,13 +521,13 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: context.appColors.background,
       appBar: AppBar(
         title: Text(
           isEdit ? 'EDIT MEMBER' : 'ADD MEMBER',
           style: GoogleFonts.anton(
             fontSize: 18.sp,
-            color: AppTheme.primary,
+            color: context.appColors.primary,
             letterSpacing: 1,
           ),
         ),
@@ -495,7 +538,7 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
           child: Divider(
             height: 1.h,
             thickness: 1.h,
-            color: Colors.white.withValues(alpha: 0.05),
+            color: context.appColors.divider,
           ),
         ),
       ),
@@ -507,21 +550,21 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
     return Container(
       padding: EdgeInsets.all(12.w),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceContainerLow,
+        color: context.appColors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(6.w),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.04)),
+        border: Border.all(color: context.appColors.divider),
       ),
       child: Row(
         children: [
           Container(
             padding: EdgeInsets.all(10.w),
             decoration: BoxDecoration(
-              color: const Color(0xFF1E2600),
+              color: context.appColors.primary.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(6.w),
             ),
             child: Icon(
               isEdit ? Icons.edit_outlined : Icons.person_add_outlined,
-              color: AppTheme.primary,
+              color: context.appColors.primary,
               size: 20.w,
             ),
           ),
@@ -534,7 +577,7 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
                   isEdit ? 'EDIT MEMBER' : 'ADD NEW MEMBER',
                   style: GoogleFonts.anton(
                     fontSize: 16.sp,
-                    color: Colors.white,
+                    color: context.appColors.onSurface,
                     letterSpacing: 0.5,
                   ),
                 ),
@@ -545,7 +588,7 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
                       : 'Fill in the member details below',
                   style: GoogleFonts.jetBrainsMono(
                     fontSize: 11.sp,
-                    color: AppTheme.mutedText,
+                    color: context.appColors.mutedText,
                   ),
                 ),
               ],
@@ -578,36 +621,36 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
         validator: validator,
         style: GoogleFonts.jetBrainsMono(
           fontSize: 12.sp,
-          color: readOnly ? AppTheme.mutedText : Colors.white,
+          color: readOnly ? context.appColors.mutedText : context.appColors.onSurface,
           fontWeight: FontWeight.bold,
         ),
         decoration: InputDecoration(
           labelText: label,
           labelStyle: GoogleFonts.jetBrainsMono(
             fontSize: 13.sp,
-            color: AppTheme.mutedText,
+            color: context.appColors.mutedText,
             fontWeight: FontWeight.bold,
           ),
           hintText: hint,
           hintStyle: TextStyle(
             fontSize: 11.sp,
-            color: AppTheme.mutedText.withValues(alpha: 0.5),
+            color: context.appColors.mutedText.withValues(alpha: 0.5),
           ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(6.w),
             borderSide: BorderSide(
-              color: Colors.white.withValues(alpha: 0.04),
+              color: context.appColors.divider,
             ),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(6.w),
-            borderSide: const BorderSide(color: AppTheme.primary),
+            borderSide: BorderSide(color: context.appColors.primary),
           ),
           filled: true,
           fillColor: readOnly
-              ? const Color(0xFF0F0F0F)
-              : AppTheme.surfaceContainerLow,
-          prefixIcon: Icon(icon, size: 18.w, color: AppTheme.mutedText),
+              ? context.appColors.surfaceContainerHighest
+              : context.appColors.surfaceContainerLow,
+          prefixIcon: Icon(icon, size: 18.w, color: context.appColors.mutedText),
           suffixIcon: isRequired
               ? Icon(Icons.circle, color: Colors.red, size: 6.w)
               : null,
@@ -632,44 +675,44 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
         onTap: onTap,
         style: GoogleFonts.jetBrainsMono(
           fontSize: 12.sp,
-          color: Colors.white,
+          color: context.appColors.onSurface,
           fontWeight: FontWeight.bold,
         ),
         decoration: InputDecoration(
           labelText: label,
           labelStyle: GoogleFonts.jetBrainsMono(
             fontSize: 13.sp,
-            color: AppTheme.mutedText,
+            color: context.appColors.mutedText,
             fontWeight: FontWeight.bold,
           ),
           hintText: 'Select date',
           hintStyle: TextStyle(
             fontSize: 11.sp,
-            color: AppTheme.mutedText.withValues(alpha: 0.5),
+            color: context.appColors.mutedText.withValues(alpha: 0.5),
           ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(6.w),
             borderSide: BorderSide(
-              color: Colors.white.withValues(alpha: 0.04),
+              color: context.appColors.divider,
             ),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(6.w),
-            borderSide: const BorderSide(color: AppTheme.primary),
+            borderSide: BorderSide(color: context.appColors.primary),
           ),
           filled: true,
-          fillColor: AppTheme.surfaceContainerLow,
+          fillColor: context.appColors.surfaceContainerLow,
           prefixIcon: Icon(
             Icons.calendar_today_outlined,
             size: 18.w,
-            color: AppTheme.mutedText,
+            color: context.appColors.mutedText,
           ),
           suffixIcon: onClear != null
               ? IconButton(
                   icon: Icon(
                     Icons.close,
                     size: 18.w,
-                    color: AppTheme.mutedText,
+                    color: context.appColors.mutedText,
                   ),
                   tooltip: 'Clear $label',
                   onPressed: onClear,
@@ -686,9 +729,9 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
     return Container(
       padding: EdgeInsets.all(12.w),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceContainerLow,
+        color: context.appColors.surfaceContainerLow,
         border: Border(
-          top: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
+          top: BorderSide(color: context.appColors.divider),
         ),
       ),
       child: SafeArea(
@@ -699,7 +742,7 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
                 onPressed: _isSaving ? null : () => Navigator.pop(context),
                 style: OutlinedButton.styleFrom(
                   padding: EdgeInsets.symmetric(vertical: 12.h),
-                  side: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+                  side: BorderSide(color: context.appColors.subtleBorder),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(6.w),
                   ),
@@ -708,7 +751,7 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
                   'CANCEL',
                   style: GoogleFonts.anton(
                     fontSize: 14.sp,
-                    color: Colors.white70,
+                    color: context.appColors.mutedText,
                     letterSpacing: 0.5,
                   ),
                 ),
@@ -728,12 +771,12 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
                         onPressed: canSubmit ? _saveMember : null,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: canSubmit
-                              ? AppTheme.primary
-                              : Colors.grey[800],
-                          foregroundColor: AppTheme.onPrimary,
+                              ? context.appColors.primary
+                              : context.appColors.surfaceContainerHighest,
+                          foregroundColor: context.appColors.onPrimary,
                           disabledBackgroundColor:
-                              AppTheme.surfaceContainerHighest,
-                          disabledForegroundColor: AppTheme.mutedText,
+                              context.appColors.surfaceContainerHighest,
+                          disabledForegroundColor: context.appColors.mutedText,
                           padding: EdgeInsets.symmetric(vertical: 12.h),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(6.w),
@@ -746,7 +789,7 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
                                 children: [
                                   ExpressiveLoader(
                                     size: 16.w,
-                                    color: AppTheme.primary,
+                                    color: context.appColors.primary,
                                     semanticsLabel: 'Saving member',
                                   ),
                                   SizedBox(width: 8.w),
@@ -818,7 +861,9 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
         newImageUrl = _existingImageUrl;
       }
 
-      final allPlans = ref.read(plansProvider).valueOrNull ?? GymPlans.all;
+      final plansValue = ref.read(plansProvider).valueOrNull;
+    _plansHydrated = plansValue != null;
+    final allPlans = plansValue ?? GymPlans.all;
       final plan = GymPlans.byKey(_selectedPlanKey!, plans: allPlans) ??
           GymPlans.byKey(_selectedPlanKey!);
       if (plan == null) {
@@ -841,9 +886,16 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
       for (final key in GymPlans.keys) {
         rawData[key] = '';
       }
-      rawData[_selectedPlanKey!] = plan.fee == plan.fee.roundToDouble()
-          ? plan.fee.toInt().toString()
-          : plan.fee.toString();
+      final effectiveFee = (isEdit &&
+              existingMember != null &&
+              _selectedPlanKey == _initialPlanKey)
+          ? existingMember.membershipFees
+          : plan.fee;
+
+      rawData[_selectedPlanKey!] =
+          effectiveFee == effectiveFee.roundToDouble()
+              ? effectiveFee.toInt().toString()
+              : effectiveFee.toString();
       rawData['Sr_No'] = _srNoController.text.trim();
       rawData['Name'] = _nameController.text.trim();
       rawData['Phone_No'] = _phoneController.text.trim();
@@ -866,7 +918,7 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
             : (existingMember?.srNo ?? ''),
         name: _nameController.text.trim(),
         contactNumber: _phoneController.text.trim(),
-        membershipFees: plan.fee,
+        membershipFees: effectiveFee,
         admissionDate: existingMember?.admissionDate ?? startDate,
         joiningDate: startDate,
         membershipExpiryDate: dueDate,
@@ -891,7 +943,15 @@ class _AddEditMemberScreenState extends ConsumerState<AddEditMemberScreen> {
             oldImageUrl,
             newImageUrl,
           )) {
-            await storage.deleteImageByUrl(oldImageUrl!);
+            try {
+              await storage.deleteImageByUrl(oldImageUrl!);
+            } catch (cleanupErr) {
+              Logger.w(
+                'SaveMember',
+                'Failed to delete replaced image',
+                cleanupErr,
+              );
+            }
           }
           if (mounted) {
             _showSuccessToast(isEdit);

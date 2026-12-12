@@ -139,6 +139,10 @@ class AppConfigService {
         }
       }
 
+      if (map.isEmpty) {
+        return null;
+      }
+
       final remote = AppConfig(
         cloudinaryCloudName: map['cloudinary_cloud_name'] ?? '',
         cloudinaryUploadPreset: map['cloudinary_upload_preset'] ?? '',
@@ -182,21 +186,29 @@ final appConfigServiceProvider = Provider<AppConfigService>((ref) {
   return AppConfigService(client);
 });
 
-final _appConfigBackgroundUpdateProvider = StateProvider<AppConfig?>((ref) {
-  return null;
+class _PendingAppConfigBox {
+  AppConfig? pending;
+}
+
+final _pendingAppConfigProvider = Provider<_PendingAppConfigBox>((ref) {
+  return _PendingAppConfigBox();
 });
 
 final appConfigProvider = FutureProvider<AppConfig>((ref) async {
-  final backgroundUpdate = ref.watch(_appConfigBackgroundUpdateProvider);
-  if (backgroundUpdate != null) {
-    return backgroundUpdate;
+  final box = ref.watch(_pendingAppConfigProvider);
+  final pending = box.pending;
+  box.pending = null;
+  if (pending != null) {
+    return pending;
   }
+
   var disposed = false;
   ref.onDispose(() => disposed = true);
   return ref.watch(appConfigServiceProvider).fetchConfig(
     onBackgroundRefresh: (updated) {
       if (!disposed) {
-        ref.read(_appConfigBackgroundUpdateProvider.notifier).state = updated;
+        box.pending = updated;
+        ref.invalidateSelf();
       }
     },
   );

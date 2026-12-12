@@ -38,11 +38,14 @@ class BaileysAutoSendNotifier extends AsyncNotifier<bool> {
   Future<void> setEnabled(bool enabled) async {
     _pendingOverride = enabled;
     state = AsyncData(enabled);
-    _writeQueue = _writeQueue.then((_) async {
+    final writeFuture = _writeQueue
+        .catchError((Object _) {})
+        .then((_) async {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(useBaileysAutoSendPrefKey, enabled);
     });
-    await _writeQueue;
+    _writeQueue = writeFuture.catchError((Object _) {});
+    await writeFuture;
   }
 }
 
@@ -51,17 +54,37 @@ final baileysAutoSendProvider =
   BaileysAutoSendNotifier.new,
 );
 
+Future<WhatsAppBackendService> _resolveConfiguredService(
+  Ref ref,
+  WhatsAppBackendService current,
+) async {
+  if (!current.isConfigured) {
+    final configAsync = ref.watch(appConfigProvider);
+    if (configAsync.isLoading && !configAsync.hasValue) {
+      await ref.watch(appConfigProvider.future);
+      return ref.read(whatsappBackendServiceProvider);
+    }
+  }
+  return current;
+}
+
 /// Live WhatsApp Baileys connection status.
 final whatsappStatusProvider =
     FutureProvider.autoDispose<WhatsAppConnectionStatus>((ref) async {
-  final service = ref.watch(whatsappBackendServiceProvider);
+  final service = await _resolveConfiguredService(
+    ref,
+    ref.watch(whatsappBackendServiceProvider),
+  );
   return service.getStatus();
 });
 
 /// Recent `due_reminder_log` entries from the backend.
 final whatsappLogsProvider =
     FutureProvider.autoDispose<List<WhatsAppReminderLog>>((ref) async {
-  final service = ref.watch(whatsappBackendServiceProvider);
+  final service = await _resolveConfiguredService(
+    ref,
+    ref.watch(whatsappBackendServiceProvider),
+  );
   return service.getLogs(limit: 50);
 });
 
@@ -101,7 +124,8 @@ class BulkSendController extends AsyncNotifier<BulkSendStatus> {
       _stopPolling();
     });
     try {
-      final status = await service.getBulkStatus();
+      final resolvedService = await _resolveConfiguredService(ref, service);
+      final status = await resolvedService.getBulkStatus();
       if (_disposed) return status;
       if (status.running) {
         _startPolling();

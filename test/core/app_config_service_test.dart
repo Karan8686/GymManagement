@@ -182,5 +182,74 @@ void main() {
       expect(emitted.map((c) => c.cloudinaryCloudName),
           containsAllInOrder(['cached-cloud', 'fresh-cloud']));
     });
+
+    test('does not overwrite valid cached config when Supabase returns 0 rows',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        AppConfigService.cacheKey: jsonEncode(const AppConfig(
+          cloudinaryCloudName: 'cached-cloud',
+          cloudinaryUploadPreset: 'cached-preset',
+          whatsappBackendUrl: 'https://cached.example.com',
+        ).toJson()),
+      });
+
+      final client = _FakeConfigSupabaseClient()..rows = const [];
+      final service = AppConfigService(client);
+
+      final refreshed = await service.refreshConfig();
+      expect(refreshed, isNull);
+
+      final prefs = await SharedPreferences.getInstance();
+      final cachedRaw = prefs.getString(AppConfigService.cacheKey);
+      expect(cachedRaw, isNotNull);
+      final cached = AppConfig.fromJson(
+        Map<String, dynamic>.from(jsonDecode(cachedRaw!) as Map),
+      );
+      expect(cached.cloudinaryCloudName, 'cached-cloud');
+      expect(cached.whatsappBackendUrl, 'https://cached.example.com');
+    });
+
+    test('ref.invalidate(appConfigProvider) re-fetches after background update',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        AppConfigService.cacheKey: jsonEncode(const AppConfig(
+          cloudinaryCloudName: 'cached-cloud',
+        ).toJson()),
+      });
+
+      final client = _FakeConfigSupabaseClient()
+        ..rows = [
+          {'key': 'cloudinary_cloud_name', 'value': 'v1-cloud'},
+        ];
+
+      final container = ProviderContainer(
+        overrides: [
+          supabaseClientProvider.overrideWithValue(client),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      // Keep provider alive so background update applies.
+      final sub = container.listen(appConfigProvider, (_, _) {});
+      addTearDown(sub.close);
+
+      await container.read(appConfigProvider.future);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(
+        (await container.read(appConfigProvider.future)).cloudinaryCloudName,
+        'v1-cloud',
+      );
+
+      // Clear cache and update remote to verify invalidate actually re-fetches.
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(AppConfigService.cacheKey);
+      client.rows = [
+        {'key': 'cloudinary_cloud_name', 'value': 'v2-cloud'},
+      ];
+
+      container.invalidate(appConfigProvider);
+      final reloaded = await container.read(appConfigProvider.future);
+      expect(reloaded.cloudinaryCloudName, 'v2-cloud');
+    });
   });
 }

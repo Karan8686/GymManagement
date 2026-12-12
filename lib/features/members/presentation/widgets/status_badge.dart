@@ -18,7 +18,7 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = _styleFor(status);
+    final style = _styleFor(context, status);
 
     return AnimatedContainer(
       duration: AppMotion.duration(context, AppMotion.fast),
@@ -47,31 +47,32 @@ class StatusBadge extends StatelessWidget {
     );
   }
 
-  _BadgeStyle _styleFor(MemberStatus status) {
+  _BadgeStyle _styleFor(BuildContext context, MemberStatus status) {
+    final colors = context.appColors;
     switch (status) {
       case MemberStatus.active:
-        return const _BadgeStyle(
+        return _BadgeStyle(
           label: 'ACTIVE',
-          foreground: AppTheme.primary,
-          background: Color(0xFF1F3A22),
+          foreground: colors.primary,
+          background: colors.primary.withValues(alpha: 0.14),
         );
       case MemberStatus.expiringSoon:
-        return const _BadgeStyle(
+        return _BadgeStyle(
           label: 'EXPIRING',
-          foreground: Color(0xFFFFB74D),
-          background: Color(0xFF3A2B16),
+          foreground: colors.warning,
+          background: colors.warning.withValues(alpha: 0.14),
         );
       case MemberStatus.expired:
-        return const _BadgeStyle(
+        return _BadgeStyle(
           label: 'EXPIRED',
-          foreground: AppTheme.error,
-          background: Color(0xFF3A1F1F),
+          foreground: colors.error,
+          background: colors.error.withValues(alpha: 0.14),
         );
       case MemberStatus.inactive:
-        return const _BadgeStyle(
+        return _BadgeStyle(
           label: 'INACTIVE',
-          foreground: AppTheme.mutedText,
-          background: AppTheme.surfaceContainerHighest,
+          foreground: colors.mutedText,
+          background: colors.surfaceContainerHighest,
         );
     }
   }

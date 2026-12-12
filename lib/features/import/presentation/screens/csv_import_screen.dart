@@ -9,6 +9,7 @@ import '../../../../core/config/app_motion.dart';
 import '../../../../core/config/app_theme.dart';
 import '../../../../core/utils/error_message_utils.dart';
 import '../../../members/presentation/providers/member_providers.dart';
+import '../../../plans/presentation/providers/plan_providers.dart';
 import '../../data/csv_importer.dart';
 
 class CsvImportScreen extends ConsumerStatefulWidget {
@@ -71,9 +72,11 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
 
     try {
       final repository = ref.read(memberRepositoryProvider);
+      final plans = ref.read(plansProvider).valueOrNull;
       final count = await CsvImporter.importFromGoogleSheetUrl(
         url.trim(),
         repository,
+        plans: plans,
         onProgress: (current, total) {
           if (mounted) {
             setState(() {
@@ -95,6 +98,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
       }
     } catch (e) {
       if (mounted) {
+        ref.invalidate(memberListProvider);
         final msg = friendlyErrorMessage(e, tag: 'CsvImport');
         setState(() {
           _isImporting = false;
@@ -126,9 +130,11 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
 
     try {
       final repository = ref.read(memberRepositoryProvider);
+      final plans = ref.read(plansProvider).valueOrNull;
       final count = await CsvImporter.importFromCsvString(
         csvText,
         repository,
+        plans: plans,
         onProgress: (current, total) {
           if (mounted) {
             setState(() {
@@ -150,6 +156,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
       }
     } catch (e) {
       if (mounted) {
+        ref.invalidate(memberListProvider);
         final msg = friendlyErrorMessage(e, tag: 'CsvImport');
         setState(() {
           _isImporting = false;
@@ -172,18 +179,18 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
         (_totalCount > 0) ? (_currentProgress / _totalCount) : 0.0;
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: context.appColors.background,
       appBar: AppBar(
         title: Text(
           'IMPORT SHEET / CSV',
           style: GoogleFonts.anton(
             fontSize: 20.sp,
             letterSpacing: 1.5,
-            color: AppTheme.primary,
+            color: context.appColors.primary,
           ),
         ),
-        backgroundColor: AppTheme.background,
-        foregroundColor: AppTheme.primary,
+        backgroundColor: context.appColors.background,
+        foregroundColor: context.appColors.primary,
         elevation: 0,
       ),
       body: SingleChildScrollView(
@@ -195,9 +202,9 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
             Container(
               padding: EdgeInsets.all(16.w),
               decoration: BoxDecoration(
-                color: AppTheme.surfaceContainer,
+                color: context.appColors.surfaceContainer,
                 borderRadius: BorderRadius.circular(12.w),
-                border: Border.all(color: Colors.white10),
+                border: Border.all(color: context.appColors.subtleBorder),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -206,7 +213,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                     children: [
                       Icon(
                         Icons.cloud_upload_outlined,
-                        color: AppTheme.primary,
+                        color: context.appColors.primary,
                         size: 28.w,
                       ),
                       SizedBox(width: 10.w),
@@ -216,7 +223,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 16.sp,
                             fontWeight: FontWeight.bold,
-                            color: AppTheme.onSurface,
+                            color: context.appColors.onSurface,
                           ),
                         ),
                       ),
@@ -227,7 +234,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                     'Import all members, joining dates, expiry dates, and dynamic plan data directly into your Supabase database.',
                     style: GoogleFonts.inter(
                       fontSize: 12.sp,
-                      color: AppTheme.mutedText,
+                      color: context.appColors.mutedText,
                     ),
                   ),
                 ],
@@ -239,9 +246,9 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
             Container(
               padding: EdgeInsets.all(16.w),
               decoration: BoxDecoration(
-                color: AppTheme.surfaceContainer,
+                color: context.appColors.surfaceContainer,
                 borderRadius: BorderRadius.circular(12.w),
-                border: Border.all(color: Colors.white10),
+                border: Border.all(color: context.appColors.subtleBorder),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -251,7 +258,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 14.sp,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.onSurface,
+                      color: context.appColors.onSurface,
                     ),
                   ),
                   SizedBox(height: 6.h),
@@ -259,7 +266,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                     'Directly import member records from your connected Google Sheet.',
                     style: GoogleFonts.inter(
                       fontSize: 12.sp,
-                      color: AppTheme.mutedText,
+                      color: context.appColors.mutedText,
                     ),
                   ),
                   SizedBox(height: 12.h),
@@ -271,11 +278,11 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                             ? null
                             : () => _startImportFromUrl(defaultSheetUrl),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primary,
-                          foregroundColor: AppTheme.onPrimary,
+                          backgroundColor: context.appColors.primary,
+                          foregroundColor: context.appColors.onPrimary,
                           disabledBackgroundColor:
-                              AppTheme.primary.withValues(alpha: 0.3),
-                          disabledForegroundColor: AppTheme.onPrimary,
+                              context.appColors.primary.withValues(alpha: 0.3),
+                          disabledForegroundColor: context.appColors.onPrimary,
                           padding: EdgeInsets.symmetric(vertical: 12.h),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8.w),
@@ -303,9 +310,9 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
             Container(
               padding: EdgeInsets.all(16.w),
               decoration: BoxDecoration(
-                color: AppTheme.surfaceContainer,
+                color: context.appColors.surfaceContainer,
                 borderRadius: BorderRadius.circular(12.w),
-                border: Border.all(color: Colors.white10),
+                border: Border.all(color: context.appColors.subtleBorder),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -315,7 +322,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 14.sp,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.onSurface,
+                      color: context.appColors.onSurface,
                     ),
                   ),
                   SizedBox(height: 10.h),
@@ -323,29 +330,29 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                     controller: _urlController,
                     style: GoogleFonts.jetBrainsMono(
                       fontSize: 12.sp,
-                      color: AppTheme.onSurface,
+                      color: context.appColors.onSurface,
                     ),
                     decoration: InputDecoration(
                       labelText: 'Google Sheet Link',
-                      labelStyle: const TextStyle(color: AppTheme.mutedText),
+                      labelStyle: TextStyle(color: context.appColors.mutedText),
                       hintText: 'https://docs.google.com/spreadsheets/d/...',
-                      hintStyle: const TextStyle(color: AppTheme.mutedText),
+                      hintStyle: TextStyle(color: context.appColors.mutedText),
                       filled: true,
-                      fillColor: AppTheme.surfaceContainerLow,
+                      fillColor: context.appColors.surfaceContainerLow,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8.w),
-                        borderSide: const BorderSide(color: AppTheme.outline),
+                        borderSide: BorderSide(color: context.appColors.outline),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8.w),
-                        borderSide: const BorderSide(color: AppTheme.outline),
+                        borderSide: BorderSide(color: context.appColors.outline),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8.w),
-                        borderSide: const BorderSide(color: AppTheme.primary),
+                        borderSide: BorderSide(color: context.appColors.primary),
                       ),
                       prefixIcon:
-                          const Icon(Icons.link, color: AppTheme.primary),
+                          Icon(Icons.link, color: context.appColors.primary),
                     ),
                   ),
                   SizedBox(height: 10.h),
@@ -355,8 +362,8 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                           ? null
                           : () => _startImportFromUrl(_urlController.text),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppTheme.primary,
-                        side: const BorderSide(color: AppTheme.primary),
+                        foregroundColor: context.appColors.primary,
+                        side: BorderSide(color: context.appColors.primary),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8.w),
                         ),
@@ -373,9 +380,9 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
             Container(
               padding: EdgeInsets.all(16.w),
               decoration: BoxDecoration(
-                color: AppTheme.surfaceContainer,
+                color: context.appColors.surfaceContainer,
                 borderRadius: BorderRadius.circular(12.w),
-                border: Border.all(color: Colors.white10),
+                border: Border.all(color: context.appColors.subtleBorder),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -385,7 +392,7 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 14.sp,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.onSurface,
+                      color: context.appColors.onSurface,
                     ),
                   ),
                   SizedBox(height: 10.h),
@@ -394,25 +401,25 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                     maxLines: 4,
                     style: GoogleFonts.jetBrainsMono(
                       fontSize: 12.sp,
-                      color: AppTheme.onSurface,
+                      color: context.appColors.onSurface,
                     ),
                     decoration: InputDecoration(
                       hintText:
                           'Paste CSV rows here (Sr_No,Name,Phone_No,Start_Date...)',
-                      hintStyle: const TextStyle(color: AppTheme.mutedText),
+                      hintStyle: TextStyle(color: context.appColors.mutedText),
                       filled: true,
-                      fillColor: AppTheme.surfaceContainerLow,
+                      fillColor: context.appColors.surfaceContainerLow,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8.w),
-                        borderSide: const BorderSide(color: AppTheme.outline),
+                        borderSide: BorderSide(color: context.appColors.outline),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8.w),
-                        borderSide: const BorderSide(color: AppTheme.outline),
+                        borderSide: BorderSide(color: context.appColors.outline),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8.w),
-                        borderSide: const BorderSide(color: AppTheme.primary),
+                        borderSide: BorderSide(color: context.appColors.primary),
                       ),
                     ),
                   ),
@@ -421,8 +428,8 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                     child: OutlinedButton(
                       onPressed: _isImporting ? null : _startImportFromText,
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppTheme.primary,
-                        side: const BorderSide(color: AppTheme.primary),
+                        foregroundColor: context.appColors.primary,
+                        side: BorderSide(color: context.appColors.primary),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8.w),
                         ),
@@ -449,9 +456,9 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                         key: ValueKey(_isImporting || _statusMessage.isNotEmpty),
                         padding: EdgeInsets.all(16.w),
                         decoration: BoxDecoration(
-                          color: AppTheme.surfaceContainer,
+                          color: context.appColors.surfaceContainer,
                           borderRadius: BorderRadius.circular(12.w),
-                          border: Border.all(color: AppTheme.outlineVariant),
+                          border: Border.all(color: context.appColors.outlineVariant),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -461,23 +468,23 @@ class _CsvImportScreenState extends ConsumerState<CsvImportScreen> {
                               style: GoogleFonts.inter(
                                 fontSize: 14.sp,
                                 fontWeight: FontWeight.bold,
-                                color: AppTheme.primary,
+                                color: context.appColors.primary,
                               ),
                             ),
                             SizedBox(height: 8.h),
                             if (_isImporting)
                               LinearProgressIndicator(
                                 value: progress > 0 ? progress : null,
-                                color: AppTheme.primary,
+                                color: context.appColors.primary,
                                 backgroundColor:
-                                    AppTheme.surfaceContainerHighest,
+                                    context.appColors.surfaceContainerHighest,
                               ),
                             SizedBox(height: 8.h),
                             Text(
                               _statusMessage,
                               style: GoogleFonts.jetBrainsMono(
                                 fontSize: 12.sp,
-                                color: AppTheme.onSurface,
+                                color: context.appColors.onSurface,
                               ),
                             ),
                           ],

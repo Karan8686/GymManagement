@@ -71,11 +71,23 @@ class AuditService {
     try {
       final prefs = await SharedPreferences.getInstance();
       final entries = prefs.getStringList(_auditKey) ?? [];
+      final logs = <Map<String, dynamic>>[];
 
-      return entries
-          .take(count)
-          .map((e) => jsonDecode(e) as Map<String, dynamic>)
-          .toList();
+      for (final raw in entries) {
+        if (logs.length >= count) break;
+        try {
+          final decoded = jsonDecode(raw);
+          if (decoded is Map<String, dynamic>) {
+            logs.add(decoded);
+          } else if (decoded is Map) {
+            logs.add(Map<String, dynamic>.from(decoded));
+          }
+        } catch (e) {
+          Logger.w('Audit', 'Skipping malformed local audit log entry', e);
+        }
+      }
+
+      return logs;
     } catch (e) {
       Logger.e('Audit', 'Failed to read audit log', e);
       return [];

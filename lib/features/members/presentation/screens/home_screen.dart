@@ -4,20 +4,15 @@ import 'package:expressive_refresh/expressive_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:fluttertoast/fluttertoast.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 import '../../../../core/config/app_motion.dart';
 import '../../../../core/config/app_theme.dart';
 import '../../../../core/utils/error_message_utils.dart';
 import '../../../../services/network_service.dart';
-import '../../../auth/presentation/auth_providers.dart';
 import '../../../auth/presentation/screens/no_network_screen.dart';
 import '../../../import/presentation/screens/csv_import_screen.dart';
 import '../../../plans/presentation/providers/plan_providers.dart';
-import '../../../plans/presentation/screens/manage_plans_screen.dart';
-import '../../../whatsapp/presentation/screens/whatsapp_admin_screen.dart';
-import '../../../whatsapp/presentation/widgets/whatsapp_icon.dart';
+import '../../../settings/presentation/screens/settings_screen.dart';
 import '../../domain/member.dart';
 import '../providers/member_providers.dart';
 import '../widgets/member_card.dart';
@@ -109,7 +104,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
     final membersAsync = ref.watch(memberListProvider);
     final filteredAsync = ref.watch(filteredHomeMembersProvider);
-    final currentUser = ref.watch(currentUserProvider);
     final plans = ref.watch(plansProvider).valueOrNull;
     final hasCachedData =
         membersAsync.hasValue && (membersAsync.value?.isNotEmpty ?? false);
@@ -148,8 +142,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             _buildSearchFilter(),
             Expanded(
               child: ExpressiveRefreshIndicator(
-                color: AppTheme.primary,
-                backgroundColor: AppTheme.surfaceContainerHighest,
+                color: context.appColors.primary,
+                backgroundColor: context.appColors.surfaceContainerHighest,
                 onRefresh: _refreshMembers,
                 child: displayedMembers.isEmpty
                     ? ListView(
@@ -163,23 +157,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                   Icon(
                                     Icons.search_off_rounded,
                                     size: 48.w,
-                                    color: AppTheme.mutedText,
+                                    color: context.appColors.mutedText,
                                   ),
                                   SizedBox(height: 12.h),
                                   Text(
                                     'No matching members',
                                     style: TextStyle(
                                       fontSize: 14.sp,
-                                      color: AppTheme.mutedText,
+                                      color: context.appColors.mutedText,
                                     ),
                                   ),
                                   SizedBox(height: 14.h),
                                   OutlinedButton.icon(
                                     onPressed: _clearAllFilters,
                                     style: OutlinedButton.styleFrom(
-                                      foregroundColor: AppTheme.primary,
+                                      foregroundColor: context.appColors.primary,
                                       side: BorderSide(
-                                        color: AppTheme.primary
+                                        color: context.appColors.primary
                                             .withValues(alpha: 0.4),
                                       ),
                                       minimumSize: Size(48.w, 48.h),
@@ -232,9 +226,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                   context,
                                   AppMotion.route,
                                 ),
-                                closedColor: AppTheme.surfaceContainer,
-                                openColor: AppTheme.background,
-                                middleColor: AppTheme.surfaceContainer,
+                                closedColor: context.appColors.surfaceContainer,
+                                openColor: context.appColors.background,
+                                middleColor: context.appColors.surfaceContainer,
                                 closedElevation: 0.0,
                                 closedShape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(8.w),
@@ -266,8 +260,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     }
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
-      appBar: _buildAppBar(currentUser),
+      backgroundColor: context.appColors.background,
+      appBar: _buildAppBar(),
       body: AnimatedSwitcher(
         duration: AppMotion.duration(context, AppMotion.medium),
         child: bodyChild,
@@ -275,7 +269,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
   }
 
-  PreferredSizeWidget _buildAppBar(sb.User? user) {
+  PreferredSizeWidget _buildAppBar() {
+    final colors = context.appColors;
     return AppBar(
       title: const Text('Lions Gyms'),
       bottom: PreferredSize(
@@ -283,7 +278,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         child: Divider(
           height: 1.h,
           thickness: 1.h,
-          color: Colors.white.withValues(alpha: 0.05),
+          color: colors.divider,
         ),
       ),
       actions: [
@@ -301,8 +296,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               );
             },
             style: FilledButton.styleFrom(
-              backgroundColor: AppTheme.primary,
-              foregroundColor: AppTheme.onPrimary,
+              backgroundColor: colors.primary,
+              foregroundColor: colors.onPrimary,
               padding: EdgeInsets.symmetric(horizontal: 12.w),
               minimumSize: Size(48.w, 36.h),
               shape: RoundedRectangleBorder(
@@ -320,191 +315,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             ),
           ),
         ),
-        PopupMenuButton<String>(
-          icon: Icon(Icons.more_vert, size: 20.w),
-          onSelected: (value) async {
-            switch (value) {
-              case 'profile':
-                _showUserProfile(context, user);
-                break;
-              case 'import_csv':
-                if (!mounted) return;
-                await Navigator.push(
-                  context,
-                  SharedAxisPageRoute(
-                    builder: (_) => const CsvImportScreen(),
-                    transitionType: SharedAxisTransitionType.horizontal,
-                  ),
-                );
-                break;
-              case 'whatsapp_automation':
-                if (!mounted) return;
-                await Navigator.push(
-                  context,
-                  SharedAxisPageRoute(
-                    builder: (_) => const WhatsAppAdminScreen(),
-                    transitionType: SharedAxisTransitionType.horizontal,
-                  ),
-                );
-                break;
-              case 'manage_plans':
-                if (!mounted) return;
-                await Navigator.push(
-                  context,
-                  SharedAxisPageRoute(
-                    builder: (_) => const ManagePlansScreen(),
-                    transitionType: SharedAxisTransitionType.horizontal,
-                  ),
-                );
-                break;
-              case 'clear':
-                _clearAllFilters();
-                await Fluttertoast.showToast(
-                  msg: 'Filters cleared',
-                  backgroundColor: Colors.green,
-                  toastLength: Toast.LENGTH_SHORT,
-                );
-                break;
-              case 'clear_image_cache':
-                PaintingBinding.instance.imageCache.clear();
-                PaintingBinding.instance.imageCache.clearLiveImages();
-                final cacheReloadOk = await _refreshMembers();
-                if (!mounted) return;
-                await Fluttertoast.showToast(
-                  msg: cacheReloadOk
-                      ? 'Image cache cleared & members reloaded'
-                      : 'Image cache cleared, but failed to reload members',
-                  backgroundColor: cacheReloadOk ? Colors.green : Colors.red,
-                  toastLength: Toast.LENGTH_SHORT,
-                );
-                break;
-              case 'reload':
-                final reloadOk = await _refreshMembers();
-                if (!mounted) return;
-                await Fluttertoast.showToast(
-                  msg: reloadOk
-                      ? 'Members reloaded'
-                      : 'Failed to reload members',
-                  backgroundColor: reloadOk ? Colors.green : Colors.red,
-                  toastLength: Toast.LENGTH_SHORT,
-                );
-                break;
-              case 'signout':
-                await _signOut(context);
-                break;
-            }
+        IconButton(
+          icon: Icon(Icons.settings_outlined, size: 22.w),
+          tooltip: 'Settings',
+          onPressed: () {
+            FocusManager.instance.primaryFocus?.unfocus();
+            Navigator.push(
+              context,
+              SharedAxisPageRoute(
+                builder: (_) => const SettingsScreen(),
+                transitionType: SharedAxisTransitionType.horizontal,
+              ),
+            );
           },
-          itemBuilder: (context) => _buildPopupMenuItems(user),
         ),
       ],
     );
-  }
-
-  List<PopupMenuEntry<String>> _buildPopupMenuItems(sb.User? user) {
-    return [
-      PopupMenuItem(
-        value: 'profile',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Signed in as',
-              style: TextStyle(fontSize: 11.sp, color: AppTheme.mutedText),
-            ),
-            SizedBox(height: 2.h),
-            Text(
-              user?.email ?? 'Unknown',
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.sp),
-            ),
-          ],
-        ),
-      ),
-      const PopupMenuDivider(),
-      PopupMenuItem(
-        value: 'import_csv',
-        child: Row(
-          children: [
-            Icon(Icons.cloud_upload_outlined, size: 18.w),
-            SizedBox(width: 10.w),
-            Text(
-              'Import CSV / Google Sheet',
-              style: TextStyle(fontSize: 13.sp),
-            ),
-          ],
-        ),
-      ),
-      const PopupMenuDivider(),
-      PopupMenuItem(
-        value: 'whatsapp_automation',
-        child: Row(
-          children: [
-            WhatsAppIcon(size: 18.w, color: const Color(0xFF25D366)),
-            SizedBox(width: 10.w),
-            Text(
-              'WhatsApp Automation',
-              style: TextStyle(fontSize: 13.sp),
-            ),
-          ],
-        ),
-      ),
-      PopupMenuItem(
-        value: 'manage_plans',
-        child: Row(
-          children: [
-            Icon(Icons.card_membership_outlined, size: 18.w),
-            SizedBox(width: 10.w),
-            Text(
-              'Manage Plans',
-              style: TextStyle(fontSize: 13.sp),
-            ),
-          ],
-        ),
-      ),
-      const PopupMenuDivider(),
-      PopupMenuItem(
-        value: 'reload',
-        child: Row(
-          children: [
-            Icon(Icons.cloud_sync, size: 18.w),
-            SizedBox(width: 10.w),
-            Text('Reload Members', style: TextStyle(fontSize: 13.sp)),
-          ],
-        ),
-      ),
-      const PopupMenuDivider(),
-      PopupMenuItem(
-        value: 'clear',
-        child: Row(
-          children: [
-            Icon(Icons.filter_alt_off, size: 18.w),
-            SizedBox(width: 10.w),
-            Text('Clear Filters', style: TextStyle(fontSize: 13.sp)),
-          ],
-        ),
-      ),
-      const PopupMenuDivider(),
-      PopupMenuItem(
-        value: 'clear_image_cache',
-        child: Row(
-          children: [
-            Icon(Icons.image_not_supported_outlined, size: 18.w),
-            SizedBox(width: 10.w),
-            Text('Clear Image Cache', style: TextStyle(fontSize: 13.sp)),
-          ],
-        ),
-      ),
-      const PopupMenuDivider(),
-      PopupMenuItem(
-        value: 'signout',
-        child: Row(
-          children: [
-            Icon(Icons.logout, size: 18.w),
-            SizedBox(width: 10.w),
-            Text('Sign Out', style: TextStyle(fontSize: 13.sp)),
-          ],
-        ),
-      ),
-    ];
   }
 
   Widget _buildHeader(List<Member> allMembers, int filteredCount) {
@@ -516,7 +342,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
     return Container(
       padding: EdgeInsets.fromLTRB(12.w, 10.h, 12.w, 6.h),
-      color: AppTheme.background,
+      color: context.appColors.background,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -528,21 +354,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   filter: _HomeStatusFilter.all,
                   label: 'All',
                   count: totalCount,
-                  accentColor: AppTheme.primary,
+                  accentColor: context.appColors.primary,
                 ),
                 SizedBox(width: 8.w),
                 _buildKpiFilterPill(
                   filter: _HomeStatusFilter.active,
                   label: 'Active',
                   count: activeCount,
-                  accentColor: AppTheme.primary,
+                  accentColor: context.appColors.primary,
                 ),
                 SizedBox(width: 8.w),
                 _buildKpiFilterPill(
                   filter: _HomeStatusFilter.expiring,
                   label: 'Expiring',
                   count: expiringCount,
-                  accentColor: const Color(0xFFFFB74D),
+                  accentColor: context.appColors.warning,
                 ),
               ],
             ),
@@ -586,12 +412,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         decoration: BoxDecoration(
           color: isSelected
               ? accentColor.withValues(alpha: 0.16)
-              : AppTheme.surfaceContainerLow,
+              : context.appColors.surfaceContainerLow,
           borderRadius: BorderRadius.circular(20.w),
           border: Border.all(
             color: isSelected
                 ? accentColor
-                : Colors.white.withValues(alpha: 0.08),
+                : context.appColors.subtleBorder,
             width: 1,
           ),
         ),
@@ -603,7 +429,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               style: GoogleFonts.jetBrainsMono(
                 fontSize: 11.sp,
                 fontWeight: FontWeight.bold,
-                color: isSelected ? accentColor : AppTheme.onSurface,
+                color: isSelected ? accentColor : context.appColors.onSurface,
               ),
             ),
             SizedBox(width: 6.w),
@@ -612,7 +438,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               decoration: BoxDecoration(
                 color: isSelected
                     ? accentColor.withValues(alpha: 0.22)
-                    : Colors.white.withValues(alpha: 0.06),
+                    : context.appColors.subtleBorder,
                 borderRadius: BorderRadius.circular(10.w),
               ),
               child: AnimatedSwitcher(
@@ -625,7 +451,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   style: GoogleFonts.jetBrainsMono(
                     fontSize: 10.sp,
                     fontWeight: FontWeight.bold,
-                    color: isSelected ? accentColor : AppTheme.mutedText,
+                    color: isSelected ? accentColor : context.appColors.mutedText,
                   ),
                 ),
               ),
@@ -641,16 +467,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
         decoration: BoxDecoration(
-          color: AppTheme.surfaceContainerLow,
+          color: context.appColors.surfaceContainerLow,
           borderRadius: BorderRadius.circular(6.w),
           border: Border.all(
-            color: Colors.white.withValues(alpha: 0.04),
+            color: context.appColors.divider,
             width: 1,
           ),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 16.w, color: AppTheme.mutedText),
+            Icon(icon, size: 16.w, color: context.appColors.mutedText),
             SizedBox(width: 6.w),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -659,7 +485,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   label,
                   style: TextStyle(
                     fontSize: 10.sp,
-                    color: AppTheme.mutedText,
+                    color: context.appColors.mutedText,
                   ),
                 ),
                 Text(
@@ -667,7 +493,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   style: TextStyle(
                     fontSize: 14.sp,
                     fontWeight: FontWeight.w600,
-                    color: Colors.white,
+                    color: context.appColors.onSurface,
                   ),
                 ),
               ],
@@ -690,13 +516,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             : Container(
                 width: double.infinity,
                 padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
-                color: AppTheme.error.withValues(alpha: 0.14),
+                color: context.appColors.error.withValues(alpha: 0.14),
                 child: Row(
                   children: [
                     Icon(
                       Icons.wifi_off_rounded,
                       size: 16.w,
-                      color: AppTheme.error,
+                      color: context.appColors.error,
                     ),
                     SizedBox(width: 8.w),
                     Expanded(
@@ -705,14 +531,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         style: TextStyle(
                           fontSize: 12.sp,
                           fontWeight: FontWeight.w600,
-                          color: AppTheme.error,
+                          color: context.appColors.error,
                         ),
                       ),
                     ),
                     TextButton(
                       onPressed: _checkNetworkStatus,
                       style: TextButton.styleFrom(
-                        foregroundColor: AppTheme.primary,
+                        foregroundColor: context.appColors.primary,
                         padding: EdgeInsets.symmetric(horizontal: 10.w),
                         minimumSize: Size(48.w, 48.h),
                         tapTargetSize: MaterialTapTargetSize.padded,
@@ -736,7 +562,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final currentQuery = ref.watch(homeSearchQueryProvider);
 
     return Container(
-      color: AppTheme.background,
+      color: context.appColors.background,
       padding: EdgeInsets.fromLTRB(12.w, 6.h, 12.w, 12.h),
       child: ValueListenableBuilder<TextEditingValue>(
         valueListenable: _searchController,
@@ -748,19 +574,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             focusNode: _searchFocusNode,
             hintText: 'Search members...',
             hintStyle: WidgetStateProperty.all(
-              TextStyle(color: AppTheme.mutedText, fontSize: 13.sp),
+              TextStyle(color: context.appColors.mutedText, fontSize: 13.sp),
             ),
             textStyle: WidgetStateProperty.all(
-              TextStyle(fontSize: 13.sp, color: Colors.white),
+              TextStyle(fontSize: 13.sp, color: context.appColors.onSurface),
             ),
-            leading: Icon(Icons.search, color: AppTheme.mutedText, size: 18.w),
+            leading: Icon(Icons.search, color: context.appColors.mutedText, size: 18.w),
             trailing: showClear
                 ? [
                     IconButton(
                       icon: Icon(
                         Icons.clear,
                         size: 18.w,
-                        color: AppTheme.mutedText,
+                        color: context.appColors.mutedText,
                       ),
                       onPressed: () {
                         _debounceTimer?.cancel();
@@ -772,12 +598,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 : null,
             elevation: WidgetStateProperty.all(0),
             backgroundColor:
-                WidgetStateProperty.all(AppTheme.surfaceContainerLow),
+                WidgetStateProperty.all(context.appColors.surfaceContainerLow),
             shape: WidgetStateProperty.all(
               RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(28.w),
                 side: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.04),
+                  color: context.appColors.divider,
                   width: 1,
                 ),
               ),
@@ -810,27 +636,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.error_outline, size: 56.w, color: AppTheme.error),
+            Icon(Icons.error_outline, size: 56.w, color: context.appColors.error),
             SizedBox(height: 20.h),
             Text(
               'Failed to Connect',
               style: TextStyle(
                 fontSize: 18.sp,
                 fontWeight: FontWeight.w600,
-                color: Colors.white70,
+                color: context.appColors.mutedText,
               ),
             ),
             SizedBox(height: 10.h),
             Text(
               error,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13.sp, color: AppTheme.mutedText),
+              style: TextStyle(fontSize: 13.sp, color: context.appColors.mutedText),
             ),
             SizedBox(height: 28.h),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primary,
-                foregroundColor: AppTheme.onPrimary,
+                backgroundColor: context.appColors.primary,
+                foregroundColor: context.appColors.onPrimary,
                 padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 10.h),
               ),
               icon: Icon(Icons.refresh, size: 16.w),
@@ -853,14 +679,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             Icon(
               Icons.people_alt_rounded,
               size: 64.w,
-              color: AppTheme.mutedText,
+              color: context.appColors.mutedText,
             ),
             SizedBox(height: 14.h),
             Text(
               'No members found',
               style: TextStyle(
                 fontSize: 16.sp,
-                color: AppTheme.onSurface,
+                color: context.appColors.onSurface,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -868,13 +694,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             Text(
               'Add your first member or import your Google Sheet / CSV file to populate Supabase.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.sp, color: AppTheme.mutedText),
+              style: TextStyle(fontSize: 12.sp, color: context.appColors.mutedText),
             ),
             SizedBox(height: 20.h),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primary,
-                foregroundColor: AppTheme.onPrimary,
+                backgroundColor: context.appColors.primary,
+                foregroundColor: context.appColors.onPrimary,
                 padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 12.h),
                 minimumSize: Size(48.w, 48.h),
                 shape: RoundedRectangleBorder(
@@ -900,9 +726,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             SizedBox(height: 12.h),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppTheme.primary,
+                foregroundColor: context.appColors.primary,
                 side: BorderSide(
-                  color: AppTheme.primary.withValues(alpha: 0.4),
+                  color: context.appColors.primary.withValues(alpha: 0.4),
                 ),
                 padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 12.h),
                 minimumSize: Size(48.w, 48.h),
@@ -931,102 +757,4 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
   }
 
-  void _showUserProfile(BuildContext context, sb.User? user) {
-    showModal<void>(
-      context: context,
-      configuration: const FadeScaleTransitionConfiguration(),
-      builder: (dialogContext) => AlertDialog(
-        title: Text('User Profile', style: TextStyle(fontSize: 16.sp)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Email: ${user?.email ?? "Unknown"}',
-              style: TextStyle(fontSize: 13.sp),
-            ),
-            SizedBox(height: 6.h),
-            Text(
-              'UID: ${user?.id ?? ""}',
-              style: TextStyle(fontSize: 11.sp, color: AppTheme.mutedText),
-            ),
-            SizedBox(height: 12.h),
-            Container(
-              padding: EdgeInsets.all(10.w),
-              decoration: BoxDecoration(
-                color: AppTheme.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(6.w),
-                border: Border.all(
-                  color: AppTheme.primary.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.check_circle,
-                    color: AppTheme.primary,
-                    size: 18.w,
-                  ),
-                  SizedBox(width: 8.w),
-                  Expanded(
-                    child: Text(
-                      'Connected to Supabase',
-                      style: TextStyle(
-                        fontSize: 12.sp,
-                        color: AppTheme.onSurface,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _signOut(BuildContext context) async {
-    final confirm = await showModal<bool>(
-      context: context,
-      configuration: const FadeScaleTransitionConfiguration(),
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Sign Out'),
-        content: const Text('Are you sure you want to sign out?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.error,
-              foregroundColor: AppTheme.background,
-            ),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Sign Out'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm != true || !mounted) return;
-    try {
-      await ref.read(authControllerProvider.notifier).signOut();
-    } catch (e) {
-      if (!mounted) return;
-      await Fluttertoast.showToast(
-        msg: friendlyErrorMessage(e, tag: 'SignOut'),
-        backgroundColor: Colors.red,
-        toastLength: Toast.LENGTH_SHORT,
-      );
-    }
-  }
 }

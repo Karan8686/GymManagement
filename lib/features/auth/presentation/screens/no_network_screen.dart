@@ -12,7 +12,7 @@ class NoNetworkScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: context.appColors.background,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -31,15 +31,15 @@ class NoNetworkScreen extends StatelessWidget {
                     width: 112.w,
                     height: 112.w,
                     decoration: BoxDecoration(
-                      color: AppTheme.surfaceContainer,
+                      color: context.appColors.surfaceContainer,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: AppTheme.error.withValues(alpha: 0.35),
+                        color: context.appColors.error.withValues(alpha: 0.35),
                         width: 1.5,
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: AppTheme.error.withValues(alpha: 0.12),
+                          color: context.appColors.error.withValues(alpha: 0.12),
                           blurRadius: 24,
                           offset: const Offset(0, 8),
                         ),
@@ -48,7 +48,7 @@ class NoNetworkScreen extends StatelessWidget {
                     child: Icon(
                       Icons.wifi_off_rounded,
                       size: 52.w,
-                      color: AppTheme.error,
+                      color: context.appColors.error,
                     ),
                   ),
                 ),
@@ -60,7 +60,7 @@ class NoNetworkScreen extends StatelessWidget {
                     style: GoogleFonts.anton(
                       fontSize: 24.sp,
                       letterSpacing: 1.2,
-                      color: AppTheme.error,
+                      color: context.appColors.error,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -72,7 +72,7 @@ class NoNetworkScreen extends StatelessWidget {
                     'Please check your internet connection and try again.\nYou can still view cached data if available.',
                     style: TextStyle(
                       fontSize: 13.sp,
-                      color: AppTheme.mutedText,
+                      color: context.appColors.mutedText,
                       height: 1.5,
                     ),
                     textAlign: TextAlign.center,
@@ -95,8 +95,8 @@ class NoNetworkScreen extends StatelessWidget {
                           ),
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primary,
-                          foregroundColor: AppTheme.onPrimary,
+                          backgroundColor: context.appColors.primary,
+                          foregroundColor: context.appColors.onPrimary,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8.w),
@@ -122,9 +122,9 @@ class NoNetworkScreen extends StatelessWidget {
                         ),
                       ),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppTheme.onSurface,
+                        foregroundColor: context.appColors.onSurface,
                         side: BorderSide(
-                          color: Colors.white.withValues(alpha: 0.15),
+                          color: context.appColors.subtleBorder,
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8.w),

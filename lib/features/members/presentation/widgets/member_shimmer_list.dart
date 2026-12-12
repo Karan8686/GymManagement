@@ -35,16 +35,16 @@ class _MemberShimmerItem extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(12.w),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceContainer,
+        color: context.appColors.surfaceContainer,
         borderRadius: BorderRadius.circular(8.w),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.08),
+          color: context.appColors.subtleBorder,
           width: 1,
         ),
       ),
       child: Shimmer.fromColors(
-        baseColor: AppTheme.surfaceContainerLow,
-        highlightColor: AppTheme.surfaceContainerHighest,
+        baseColor: context.appColors.surfaceContainerLow,
+        highlightColor: context.appColors.surfaceContainerHighest,
         child: Row(
           children: [
             Container(

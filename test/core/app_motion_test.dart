@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:material3_expressive_loading_indicator/material3_expressive_loading_indicator.dart';
 
 void main() {
   setUpAll(() {
@@ -111,6 +112,42 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tapped, isTrue);
+    });
+  });
+
+  group('ExpressiveLoader', () {
+    testWidgets('uses light theme primary color in light mode', (tester) async {
+      await tester.pumpWidget(
+        ScreenUtilInit(
+          designSize: const Size(390, 844),
+          builder: (context, _) => MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const Scaffold(body: Center(child: ExpressiveLoader())),
+          ),
+        ),
+      );
+
+      final indicator = tester.widget<ExpressiveLoadingIndicator>(
+        find.byType(ExpressiveLoadingIndicator),
+      );
+      expect(indicator.color, AppTheme.lightColors.primary);
+    });
+
+    testWidgets('uses dark theme primary color in dark mode', (tester) async {
+      await tester.pumpWidget(
+        ScreenUtilInit(
+          designSize: const Size(390, 844),
+          builder: (context, _) => MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const Scaffold(body: Center(child: ExpressiveLoader())),
+          ),
+        ),
+      );
+
+      final indicator = tester.widget<ExpressiveLoadingIndicator>(
+        find.byType(ExpressiveLoadingIndicator),
+      );
+      expect(indicator.color, AppTheme.darkColors.primary);
     });
   });
 }

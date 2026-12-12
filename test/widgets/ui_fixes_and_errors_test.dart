@@ -141,7 +141,8 @@ void main() {
 
       expect(find.byType(AppBar), findsOneWidget);
       expect(find.text('NO INTERNET CONNECTION'), findsOneWidget);
-      expect(find.byIcon(Icons.more_vert), findsOneWidget);
+      expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.more_vert), findsNothing);
     });
 
     testWidgets('ManagePlansScreen renders active plans from plansProvider',

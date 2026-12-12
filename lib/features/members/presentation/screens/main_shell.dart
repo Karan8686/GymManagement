@@ -114,17 +114,17 @@ class _MainShellState extends State<MainShell>
         child: Container(
           margin: EdgeInsets.fromLTRB(16.w, 0, 16.w, 8.h),
           decoration: BoxDecoration(
-            color: AppTheme.surfaceContainerLow,
+            color: context.appColors.surfaceContainerLow,
             borderRadius: BorderRadius.circular(24.w),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.15),
+                color: Colors.black.withValues(alpha: 0.12),
                 blurRadius: 16,
                 offset: const Offset(0, 4),
               ),
             ],
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.05),
+              color: context.appColors.subtleBorder,
               width: 1,
             ),
           ),

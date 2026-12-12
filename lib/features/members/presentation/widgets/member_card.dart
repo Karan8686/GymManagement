@@ -40,11 +40,11 @@ class MemberCard extends ConsumerWidget {
         status == MemberStatus.expired || status == MemberStatus.inactive;
     final planName = member.activePlanNameFor(plans ?? GymPlans.all);
     final daysText = _daysRemainingText();
-    final daysColor = _daysColor(status);
+    final daysColor = _daysColor(context, status);
     final showWhatsApp = showWhatsAppAction || onWhatsAppTap != null;
 
     final card = Material(
-      color: AppTheme.surfaceContainer,
+      color: context.appColors.surfaceContainer,
       borderRadius: BorderRadius.circular(8.w),
       child: InkWell(
         onTap: onTap,
@@ -54,13 +54,13 @@ class MemberCard extends ConsumerWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8.w),
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.08),
+              color: context.appColors.subtleBorder,
               width: 1,
             ),
           ),
           child: Row(
             children: [
-              _buildAvatar(isExpiredOrInactive),
+              _buildAvatar(context, isExpiredOrInactive),
               SizedBox(width: 12.w),
               Expanded(
                 child: Column(
@@ -75,10 +75,10 @@ class MemberCard extends ConsumerWidget {
                               vertical: 1.h,
                             ),
                             decoration: BoxDecoration(
-                              color: AppTheme.surfaceContainerLow,
+                              color: context.appColors.surfaceContainerLow,
                               borderRadius: BorderRadius.circular(4.w),
                               border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.08),
+                                color: context.appColors.subtleBorder,
                               ),
                             ),
                             child: Text(
@@ -86,7 +86,7 @@ class MemberCard extends ConsumerWidget {
                               style: GoogleFonts.jetBrainsMono(
                                 fontSize: 10.sp,
                                 fontWeight: FontWeight.w700,
-                                color: AppTheme.mutedText,
+                                color: context.appColors.mutedText,
                               ),
                             ),
                           ),
@@ -97,7 +97,7 @@ class MemberCard extends ConsumerWidget {
                             member.name.toUpperCase(),
                             style: GoogleFonts.anton(
                               fontSize: 16.sp,
-                              color: Colors.white,
+                              color: context.appColors.onSurface,
                               letterSpacing: 0.5,
                             ),
                             maxLines: 1,
@@ -113,14 +113,14 @@ class MemberCard extends ConsumerWidget {
                           Icon(
                             Icons.phone_outlined,
                             size: 12.w,
-                            color: AppTheme.mutedText,
+                            color: context.appColors.mutedText,
                           ),
                           SizedBox(width: 4.w),
                           Text(
                             member.contactNumber,
                             style: GoogleFonts.jetBrainsMono(
                               fontSize: 11.sp,
-                              color: AppTheme.mutedText,
+                              color: context.appColors.mutedText,
                             ),
                           ),
                         ],
@@ -131,7 +131,7 @@ class MemberCard extends ConsumerWidget {
                             '•',
                             style: TextStyle(
                               fontSize: 11.sp,
-                              color: AppTheme.mutedText,
+                              color: context.appColors.mutedText,
                             ),
                           ),
                           SizedBox(width: 8.w),
@@ -144,7 +144,7 @@ class MemberCard extends ConsumerWidget {
                                 vertical: 1.h,
                               ),
                               decoration: BoxDecoration(
-                                color: AppTheme.primary.withValues(alpha: 0.1),
+                                color: context.appColors.primary.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(4.w),
                               ),
                               child: Text(
@@ -152,7 +152,7 @@ class MemberCard extends ConsumerWidget {
                                 style: TextStyle(
                                   fontSize: 10.sp,
                                   fontWeight: FontWeight.w600,
-                                  color: AppTheme.primary,
+                                  color: context.appColors.primary,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -208,7 +208,7 @@ class MemberCard extends ConsumerWidget {
     return card;
   }
 
-  Widget _buildAvatar(bool isExpiredOrInactive) {
+  Widget _buildAvatar(BuildContext context, bool isExpiredOrInactive) {
     final imageUrl = member.imageUrl;
     final cacheId = member.srNo.isNotEmpty ? member.srNo : member.id;
 
@@ -218,7 +218,7 @@ class MemberCard extends ConsumerWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(6.w),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.1),
+          color: context.appColors.subtleBorder,
           width: 1,
         ),
       ),
@@ -266,16 +266,16 @@ class MemberCard extends ConsumerWidget {
     return '$until ${until == 1 ? "day" : "days"} left';
   }
 
-  Color _daysColor(MemberStatus status) {
+  Color _daysColor(BuildContext context, MemberStatus status) {
     switch (status) {
       case MemberStatus.active:
-        return AppTheme.primary;
+        return context.appColors.primary;
       case MemberStatus.expiringSoon:
-        return const Color(0xFFFFB74D);
+        return context.appColors.warning;
       case MemberStatus.expired:
-        return AppTheme.error;
+        return context.appColors.error;
       case MemberStatus.inactive:
-        return AppTheme.mutedText;
+        return context.appColors.mutedText;
     }
   }
 }
@@ -301,12 +301,14 @@ class _InitialsAvatar extends StatelessWidget {
         .toUpperCase();
 
     return Container(
-      color: isMuted ? const Color(0xFF3A1F1F) : const Color(0xFF1F3A22),
+      color: isMuted
+          ? context.appColors.error.withValues(alpha: 0.14)
+          : context.appColors.primary.withValues(alpha: 0.14),
       child: Center(
         child: Text(
           initials.isNotEmpty ? initials : '?',
           style: GoogleFonts.anton(
-            color: isMuted ? AppTheme.error : AppTheme.primary,
+            color: isMuted ? context.appColors.error : context.appColors.primary,
             fontWeight: FontWeight.w600,
             fontSize: 16.sp,
             letterSpacing: 1,
@@ -337,17 +339,17 @@ class _WhatsAppButton extends StatelessWidget {
               width: 34.w,
               height: 34.w,
               decoration: BoxDecoration(
-                color: AppTheme.surfaceContainerLow,
+                color: context.appColors.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(8.w),
                 border: Border.all(
-                  color: AppTheme.primary.withValues(alpha: 0.25),
+                  color: context.appColors.primary.withValues(alpha: 0.25),
                   width: 1,
                 ),
               ),
               child: Center(
                 child: WhatsAppIcon(
                   size: 16.w,
-                  color: AppTheme.primary,
+                  color: context.appColors.primary,
                 ),
               ),
             ),

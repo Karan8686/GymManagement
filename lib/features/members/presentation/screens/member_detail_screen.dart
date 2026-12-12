@@ -45,7 +45,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        backgroundColor: AppTheme.background,
+        backgroundColor: context.appColors.background,
         appBar: AppBar(
           title: Text(
             'MEMBER PROFILE',
@@ -53,11 +53,11 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
           ),
           elevation: 0,
           backgroundColor: Colors.transparent,
-          foregroundColor: AppTheme.primary,
+          foregroundColor: context.appColors.primary,
           actions: [
             if (member != null)
               PopupMenuButton<String>(
-                icon: Icon(Icons.more_vert, size: 24.w, color: AppTheme.onSurface),
+                icon: Icon(Icons.more_vert, size: 24.w, color: context.appColors.onSurface),
                 onSelected: (value) async {
                   switch (value) {
                     case 'edit':
@@ -82,13 +82,13 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                     value: 'edit',
                     child: Row(
                       children: [
-                        Icon(Icons.edit_outlined, size: 20.w, color: Colors.white),
+                        Icon(Icons.edit_outlined, size: 20.w, color: context.appColors.onSurface),
                         SizedBox(width: 12.w),
                         Text(
                           'EDIT PROFILE',
                           style: GoogleFonts.anton(
                             fontSize: 12.sp,
-                            color: Colors.white,
+                            color: context.appColors.onSurface,
                             letterSpacing: 0.5,
                           ),
                         ),
@@ -102,13 +102,13 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                         Icon(
                           Icons.delete_outline,
                           size: 20.w,
-                          color: AppTheme.error,
+                          color: context.appColors.error,
                         ),
                         SizedBox(width: 12.w),
                         Text(
                           'DELETE MEMBER',
                           style: GoogleFonts.anton(
-                            color: AppTheme.error,
+                            color: context.appColors.error,
                             fontSize: 12.sp,
                             letterSpacing: 0.5,
                           ),
@@ -125,7 +125,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                 child: Text(
                   'Member not found',
                   style: GoogleFonts.anton(
-                    color: AppTheme.mutedText,
+                    color: context.appColors.mutedText,
                     fontSize: 14.sp,
                     letterSpacing: 1,
                   ),
@@ -166,14 +166,14 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                 text: 'PAYMENT HISTORY',
               ),
             ],
-            indicatorColor: AppTheme.primary,
-            labelColor: AppTheme.primary,
-            unselectedLabelColor: AppTheme.mutedText,
+            indicatorColor: context.appColors.primary,
+            labelColor: context.appColors.primary,
+            unselectedLabelColor: context.appColors.mutedText,
             indicatorSize: TabBarIndicatorSize.tab,
             labelStyle: GoogleFonts.anton(fontSize: 12.sp, letterSpacing: 1),
             unselectedLabelStyle:
                 GoogleFonts.anton(fontSize: 12.sp, letterSpacing: 1),
-            dividerColor: Colors.white.withValues(alpha: 0.05),
+            dividerColor: context.appColors.divider,
           ),
           Expanded(
             child: TabBarView(
@@ -194,10 +194,11 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
     bool isExpired,
     int? remainingDays,
   ) {
-    final statusColor = isExpired ? AppTheme.error : AppTheme.primary;
+    final statusColor = isExpired ? context.appColors.error : context.appColors.primary;
 
-    final statusBgColor =
-        isExpired ? const Color(0xFF3A1F1F) : const Color(0xFF1F3A22);
+    final statusBgColor = isExpired
+        ? context.appColors.error.withValues(alpha: 0.14)
+        : context.appColors.primary.withValues(alpha: 0.14);
 
     final detailText = isExpired
         ? '${remainingDays?.abs() ?? 0} DAYS OVERDUE'
@@ -213,10 +214,10 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
       margin: EdgeInsets.all(16.w),
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceContainer,
+        color: context.appColors.surfaceContainer,
         borderRadius: BorderRadius.circular(8.w),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.08),
+          color: context.appColors.subtleBorder,
           width: 1,
         ),
       ),
@@ -275,7 +276,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                       style: GoogleFonts.anton(
                         textStyle: TextStyle(
                           fontSize: 22.sp,
-                          color: Colors.white,
+                          color: context.appColors.onSurface,
                           letterSpacing: 0.5,
                           height: 1.1,
                         ),
@@ -286,7 +287,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                       'ID: $srNo',
                       style: GoogleFonts.jetBrainsMono(
                         fontSize: 10.sp,
-                        color: const Color(0xFFC4C9AC),
+                        color: context.appColors.mutedText,
                       ),
                     ),
                     SizedBox(height: 10.h),
@@ -330,7 +331,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
             ],
           ),
           SizedBox(height: 20.h),
-          Divider(color: Colors.white.withValues(alpha: 0.05), height: 1),
+          Divider(color: context.appColors.divider, height: 1),
           SizedBox(height: 16.h),
           GridView.count(
             crossAxisCount: 2,
@@ -358,12 +359,12 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                         member.membershipExpiryDate!,
                       )
                     : 'N/A',
-                valueColor: isExpired ? AppTheme.error : AppTheme.primary,
+                valueColor: isExpired ? context.appColors.error : context.appColors.primary,
               ),
             ],
           ),
           SizedBox(height: 16.h),
-          Divider(color: Colors.white.withValues(alpha: 0.05), height: 1),
+          Divider(color: context.appColors.divider, height: 1),
           SizedBox(height: 12.h),
           _buildActionButtonsRow(context, member),
         ],
@@ -373,8 +374,8 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
 
   Widget _buildActionButtonsRow(BuildContext context, Member member) {
     final actionsEnabled = member.status != MemberStatus.active;
-    final disabledIconColor = AppTheme.mutedText.withValues(alpha: 0.4);
-    final disabledBorderColor = Colors.white.withValues(alpha: 0.04);
+    final disabledIconColor = context.appColors.mutedText.withValues(alpha: 0.4);
+    final disabledBorderColor = context.appColors.divider;
     const disabledTooltip = 'Only available when expiring soon or expired';
 
     final renewButton = ElevatedButton.icon(
@@ -394,10 +395,10 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
             }
           : null,
       style: ElevatedButton.styleFrom(
-        backgroundColor: AppTheme.primary,
-        foregroundColor: AppTheme.onPrimary,
-        disabledBackgroundColor: AppTheme.surfaceContainerHighest,
-        disabledForegroundColor: AppTheme.mutedText,
+        backgroundColor: context.appColors.primary,
+        foregroundColor: context.appColors.onPrimary,
+        disabledBackgroundColor: context.appColors.surfaceContainerHighest,
+        disabledForegroundColor: context.appColors.mutedText,
         padding: EdgeInsets.symmetric(vertical: 12.h),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(6.w),
@@ -428,12 +429,12 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
           height: 48.w,
           decoration: BoxDecoration(
             color: actionsEnabled
-                ? const Color(0xFF1F3A22)
-                : AppTheme.surfaceContainerLow,
+                ? context.appColors.primary.withValues(alpha: 0.14)
+                : context.appColors.surfaceContainerLow,
             borderRadius: BorderRadius.circular(6.w),
             border: Border.all(
               color: actionsEnabled
-                  ? AppTheme.primary.withValues(alpha: 0.3)
+                  ? context.appColors.primary.withValues(alpha: 0.3)
                   : disabledBorderColor,
             ),
           ),
@@ -445,7 +446,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                     .sendWhatsApp(context, member)
                 : null,
             icon: WhatsAppIcon(
-              color: actionsEnabled ? AppTheme.primary : disabledIconColor,
+              color: actionsEnabled ? context.appColors.primary : disabledIconColor,
               size: 18.w,
             ),
             tooltip:
@@ -457,11 +458,11 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
           width: 48.w,
           height: 48.w,
           decoration: BoxDecoration(
-            color: AppTheme.surfaceContainerLow,
+            color: context.appColors.surfaceContainerLow,
             borderRadius: BorderRadius.circular(6.w),
             border: Border.all(
               color: actionsEnabled
-                  ? Colors.white.withValues(alpha: 0.05)
+                  ? context.appColors.divider
                   : disabledBorderColor,
             ),
           ),
@@ -474,7 +475,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                 : null,
             icon: Icon(
               Icons.message_outlined,
-              color: actionsEnabled ? AppTheme.mutedText : disabledIconColor,
+              color: actionsEnabled ? context.appColors.mutedText : disabledIconColor,
               size: 18.w,
             ),
             tooltip: actionsEnabled ? 'Send SMS Reminder' : disabledTooltip,
@@ -488,9 +489,9 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
     return Container(
       padding: EdgeInsets.all(8.w),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceContainerLow,
+        color: context.appColors.surfaceContainerLow,
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.04),
+          color: context.appColors.divider,
           width: 1,
         ),
         borderRadius: BorderRadius.circular(4.w),
@@ -503,7 +504,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
             label,
             style: GoogleFonts.jetBrainsMono(
               fontSize: 8.sp,
-              color: AppTheme.mutedText,
+              color: context.appColors.mutedText,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -515,7 +516,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
               value,
               style: GoogleFonts.anton(
                 fontSize: 13.sp,
-                color: valueColor ?? Colors.white,
+                color: valueColor ?? context.appColors.onSurface,
                 letterSpacing: 0.5,
               ),
             ),
@@ -604,22 +605,22 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
       width: double.infinity,
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceContainer,
+        color: context.appColors.surfaceContainer,
         borderRadius: BorderRadius.circular(8.w),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        border: Border.all(color: context.appColors.subtleBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, size: 20.w, color: AppTheme.primary),
+              Icon(icon, size: 20.w, color: context.appColors.primary),
               SizedBox(width: 8.w),
               Text(
                 title,
                 style: GoogleFonts.anton(
                   fontSize: 14.sp,
-                  color: Colors.white,
+                  color: context.appColors.onSurface,
                   letterSpacing: 0.5,
                 ),
               ),
@@ -648,7 +649,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
               label.toUpperCase(),
               style: GoogleFonts.jetBrainsMono(
                 fontSize: 11.sp,
-                color: AppTheme.mutedText,
+                color: context.appColors.mutedText,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -659,7 +660,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
               style: TextStyle(
                 fontSize: 13.sp,
                 fontWeight: FontWeight.w600,
-                color: valueColor ?? AppTheme.onSurface,
+                color: valueColor ?? context.appColors.onSurface,
               ),
             ),
           ),
@@ -694,13 +695,13 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                 Icon(
                   Icons.history_toggle_off,
                   size: 48.w,
-                  color: AppTheme.mutedText,
+                  color: context.appColors.mutedText,
                 ),
                 SizedBox(height: 12.h),
                 Text(
                   'No past membership records found.',
                   style: GoogleFonts.anton(
-                    color: AppTheme.mutedText,
+                    color: context.appColors.mutedText,
                     fontSize: 13.sp,
                     letterSpacing: 0.5,
                   ),
@@ -731,9 +732,10 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
     bool isLast,
   ) {
     final hasPaid = item.paymentDate != null;
-    final dotColor = hasPaid ? AppTheme.primary : AppTheme.mutedText;
-    final dotBg =
-        hasPaid ? const Color(0xFF1F3A22) : AppTheme.surfaceContainerHighest;
+    final dotColor = hasPaid ? context.appColors.primary : context.appColors.mutedText;
+    final dotBg = hasPaid
+        ? context.appColors.primary.withValues(alpha: 0.14)
+        : context.appColors.surfaceContainerHighest;
 
     return IntrinsicHeight(
       child: Row(
@@ -755,7 +757,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                 Expanded(
                   child: Container(
                     width: 2.w,
-                    color: Colors.white.withValues(alpha: 0.08),
+                    color: context.appColors.subtleBorder,
                   ),
                 ),
             ],
@@ -766,10 +768,10 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
               margin: EdgeInsets.only(bottom: 16.h),
               padding: EdgeInsets.all(12.w),
               decoration: BoxDecoration(
-                color: AppTheme.surfaceContainer,
+                color: context.appColors.surfaceContainer,
                 borderRadius: BorderRadius.circular(8.w),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.08),
+                  color: context.appColors.subtleBorder,
                 ),
               ),
               child: Column(
@@ -783,7 +785,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                           (item.planName ?? 'Renewed Membership').toUpperCase(),
                           style: GoogleFonts.anton(
                             fontSize: 13.sp,
-                            color: Colors.white,
+                            color: context.appColors.onSurface,
                             letterSpacing: 0.5,
                           ),
                         ),
@@ -813,7 +815,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                     '${GymDateUtils.formatDisplayDate(item.startDate)}  to  ${GymDateUtils.formatDisplayDate(item.endDate)}',
                     style: GoogleFonts.jetBrainsMono(
                       fontSize: 11.sp,
-                      color: const Color(0xFFC4C9AC),
+                      color: context.appColors.mutedText,
                     ),
                   ),
                   SizedBox(height: 8.h),
@@ -824,7 +826,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                         'Amount: ₹${item.membershipFees.toStringAsFixed(0)}',
                         style: GoogleFonts.anton(
                           fontSize: 12.sp,
-                          color: AppTheme.primary,
+                          color: context.appColors.primary,
                           letterSpacing: 0.5,
                         ),
                       ),
@@ -834,7 +836,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                             : 'Paid on: N/A',
                         style: GoogleFonts.jetBrainsMono(
                           fontSize: 10.sp,
-                          color: AppTheme.mutedText,
+                          color: context.appColors.mutedText,
                         ),
                       ),
                     ],
@@ -877,25 +879,25 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                     hintText: 'Type member name here',
                     hintStyle: GoogleFonts.jetBrainsMono(
                       fontSize: 12.sp,
-                      color: AppTheme.mutedText,
+                      color: context.appColors.mutedText,
                     ),
                     errorText: errorText,
-                    errorStyle: const TextStyle(color: AppTheme.error),
+                    errorStyle: TextStyle(color: context.appColors.error),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(4.w),
-                      borderSide: const BorderSide(color: Colors.white10),
+                      borderSide: BorderSide(color: context.appColors.subtleBorder),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(4.w),
-                      borderSide: const BorderSide(color: Colors.white10),
+                      borderSide: BorderSide(color: context.appColors.subtleBorder),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(4.w),
                       borderSide:
-                          const BorderSide(color: AppTheme.primary, width: 1.5),
+                          BorderSide(color: context.appColors.primary, width: 1.5),
                     ),
                     filled: true,
-                    fillColor: AppTheme.surfaceContainerLow,
+                    fillColor: context.appColors.surfaceContainerLow,
                     contentPadding: EdgeInsets.symmetric(
                       horizontal: 12.w,
                       vertical: 10.h,
@@ -903,7 +905,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                   ),
                   style: GoogleFonts.jetBrainsMono(
                     fontSize: 13.sp,
-                    color: Colors.white,
+                    color: context.appColors.onSurface,
                     fontWeight: FontWeight.bold,
                   ),
                   autofocus: true,
@@ -916,7 +918,7 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                     isDeleting ? null : () => Navigator.pop(dialogContext),
                 child: Text(
                   'CANCEL',
-                  style: GoogleFonts.anton(color: Colors.white70),
+                  style: GoogleFonts.anton(color: context.appColors.mutedText),
                 ),
               ),
               ElevatedButton(
@@ -934,7 +936,6 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                         final result = await ref
                             .read(memberListProvider.notifier)
                             .deleteMember(member.id);
-                        if (!dialogContext.mounted) return;
                         await result.when(
                           success: (_) async {
                             if (mounted &&
@@ -951,16 +952,16 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                             if (dialogContext.mounted) {
                               Navigator.pop(dialogContext);
                             }
-                            if (context.mounted) {
-                              Navigator.pop(context);
+                            if (mounted) {
+                              Navigator.pop(this.context);
                             }
                           },
                           failure: (f) async {
                             if (dialogContext.mounted) {
                               Navigator.pop(dialogContext);
                             }
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
+                            if (mounted) {
+                              ScaffoldMessenger.of(this.context).showSnackBar(
                                 SnackBar(
                                   content:
                                       Text('Failed to delete: ${f.message}'),
@@ -971,8 +972,8 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                         );
                       },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.error,
-                  foregroundColor: const Color(0xFF690005),
+                  backgroundColor: context.appColors.error,
+                  foregroundColor: Theme.of(context).colorScheme.onError,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(4.w),
                   ),

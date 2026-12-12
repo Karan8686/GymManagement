@@ -19,13 +19,26 @@ class ManagePlansScreen extends ConsumerStatefulWidget {
 
 class _ManagePlansScreenState extends ConsumerState<ManagePlansScreen> {
   final Set<String> _togglingIds = <String>{};
+  bool _isRetrying = false;
+
+  Future<void> _retryLoadPlans() async {
+    if (_isRetrying) return;
+    setState(() => _isRetrying = true);
+    try {
+      await ref.read(plansProvider.notifier).refresh();
+    } finally {
+      if (mounted) {
+        setState(() => _isRetrying = false);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final plansAsync = ref.watch(plansProvider);
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: context.appColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -34,29 +47,13 @@ class _ManagePlansScreenState extends ConsumerState<ManagePlansScreen> {
           style: GoogleFonts.anton(
             fontSize: 20.sp,
             letterSpacing: 1.5,
-            color: AppTheme.primary,
+            color: context.appColors.primary,
           ),
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Add Plan',
-            icon: Icon(Icons.add_circle_outline, color: AppTheme.primary, size: 24.w),
-            onPressed: () => _openPlanSheet(
-              context,
-              ref,
-              nextSortOrder: (plansAsync.valueOrNull?.length ?? 0) + 1,
-              existingKeys:
-                  plansAsync.valueOrNull
-                          ?.map((p) => p.key.toLowerCase())
-                          .toSet() ??
-                      const {},
-            ),
-          ),
-        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppTheme.primary,
-        foregroundColor: AppTheme.onPrimary,
+        backgroundColor: context.appColors.primary,
+        foregroundColor: context.appColors.onPrimary,
         onPressed: () => _openPlanSheet(
           context,
           ref,
@@ -72,8 +69,8 @@ class _ManagePlansScreenState extends ConsumerState<ManagePlansScreen> {
         ),
       ),
       body: plansAsync.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppTheme.primary),
+        loading: () => Center(
+          child: CircularProgressIndicator(color: context.appColors.primary),
         ),
         error: (err, _) => Center(
           child: Padding(
@@ -81,20 +78,29 @@ class _ManagePlansScreenState extends ConsumerState<ManagePlansScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.error_outline, color: AppTheme.error, size: 36.w),
+                Icon(Icons.error_outline, color: context.appColors.error, size: 36.w),
                 SizedBox(height: 12.h),
                 Text(
                   'Failed to load plans',
-                  style: GoogleFonts.anton(fontSize: 16.sp, color: Colors.white),
+                  style: GoogleFonts.anton(fontSize: 16.sp, color: context.appColors.onSurface),
                 ),
                 SizedBox(height: 8.h),
                 ElevatedButton(
-                  onPressed: () => ref.read(plansProvider.notifier).refresh(),
+                  onPressed: _isRetrying ? null : _retryLoadPlans,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primary,
-                    foregroundColor: AppTheme.onPrimary,
+                    backgroundColor: context.appColors.primary,
+                    foregroundColor: context.appColors.onPrimary,
                   ),
-                  child: const Text('RETRY'),
+                  child: _isRetrying
+                      ? SizedBox(
+                          width: 16.w,
+                          height: 16.w,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: context.appColors.onPrimary,
+                          ),
+                        )
+                      : const Text('RETRY'),
                 ),
               ],
             ),
@@ -107,15 +113,15 @@ class _ManagePlansScreenState extends ConsumerState<ManagePlansScreen> {
               plans.where((p) => !p.isActive).toList(growable: false);
 
           return RefreshIndicator(
-            color: AppTheme.primary,
-            backgroundColor: AppTheme.surfaceContainer,
+            color: context.appColors.primary,
+            backgroundColor: context.appColors.surfaceContainer,
             onRefresh: () => ref.read(plansProvider.notifier).refresh(),
             child: ListView(
               padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 96.h),
               children: [
                 _SectionHeader(
                   title: 'ACTIVE PLANS (${activePlans.length})',
-                  color: AppTheme.primary,
+                  color: context.appColors.primary,
                 ),
                 SizedBox(height: 8.h),
                 if (activePlans.isEmpty)
@@ -143,7 +149,7 @@ class _ManagePlansScreenState extends ConsumerState<ManagePlansScreen> {
                   SizedBox(height: 20.h),
                   _SectionHeader(
                     title: 'ARCHIVED PLANS (${archivedPlans.length})',
-                    color: AppTheme.mutedText,
+                    color: context.appColors.mutedText,
                   ),
                   SizedBox(height: 8.h),
                   ...archivedPlans.map(
@@ -184,12 +190,12 @@ class _ManagePlansScreenState extends ConsumerState<ManagePlansScreen> {
         success: (updated) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              backgroundColor: AppTheme.surfaceContainer,
+              backgroundColor: context.appColors.surfaceContainer,
               content: Text(
                 updated.isActive
                     ? '${updated.label} reactivated'
                     : '${updated.label} archived',
-                style: const TextStyle(color: Colors.white),
+                style: TextStyle(color: context.appColors.onSurface),
               ),
             ),
           );
@@ -197,10 +203,10 @@ class _ManagePlansScreenState extends ConsumerState<ManagePlansScreen> {
         failure: (failure) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              backgroundColor: AppTheme.surfaceContainer,
+              backgroundColor: context.appColors.surfaceContainer,
               content: Text(
                 failure.message,
-                style: const TextStyle(color: AppTheme.error),
+                style: TextStyle(color: context.appColors.error),
               ),
             ),
           );
@@ -223,7 +229,7 @@ class _ManagePlansScreenState extends ConsumerState<ManagePlansScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.surfaceContainerLow,
+      backgroundColor: context.appColors.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16.w)),
       ),
@@ -272,13 +278,13 @@ class _EmptySectionCard extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceContainer,
+        color: context.appColors.surfaceContainer,
         borderRadius: BorderRadius.circular(8.w),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        border: Border.all(color: context.appColors.subtleBorder),
       ),
       child: Text(
         message,
-        style: TextStyle(color: AppTheme.mutedText, fontSize: 13.sp),
+        style: TextStyle(color: context.appColors.mutedText, fontSize: 13.sp),
       ),
     );
   }
@@ -307,13 +313,13 @@ class _PlanListTile extends StatelessWidget {
           padding: EdgeInsets.all(14.w),
           decoration: BoxDecoration(
             color: plan.isActive
-                ? AppTheme.surfaceContainer
-                : AppTheme.surfaceContainerLow,
+                ? context.appColors.surfaceContainer
+                : context.appColors.surfaceContainerLow,
             borderRadius: BorderRadius.circular(10.w),
             border: Border.all(
               color: plan.isActive
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.white.withValues(alpha: 0.04),
+                  ? context.appColors.subtleBorder
+                  : context.appColors.divider,
             ),
           ),
           child: Row(
@@ -331,8 +337,8 @@ class _PlanListTile extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: plan.isActive
-                                ? AppTheme.primary.withValues(alpha: 0.14)
-                                : Colors.white.withValues(alpha: 0.06),
+                                ? context.appColors.primary.withValues(alpha: 0.14)
+                                : context.appColors.subtleBorder,
                             borderRadius: BorderRadius.circular(4.w),
                           ),
                           child: Text(
@@ -341,8 +347,8 @@ class _PlanListTile extends StatelessWidget {
                               fontSize: 9.sp,
                               fontWeight: FontWeight.bold,
                               color: plan.isActive
-                                  ? AppTheme.primary
-                                  : AppTheme.mutedText,
+                                  ? context.appColors.primary
+                                  : context.appColors.mutedText,
                             ),
                           ),
                         ),
@@ -351,7 +357,7 @@ class _PlanListTile extends StatelessWidget {
                           durationLabel,
                           style: GoogleFonts.jetBrainsMono(
                             fontSize: 10.sp,
-                            color: AppTheme.mutedText,
+                            color: context.appColors.mutedText,
                           ),
                         ),
                       ],
@@ -362,7 +368,7 @@ class _PlanListTile extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 15.sp,
                         fontWeight: FontWeight.w600,
-                        color: plan.isActive ? Colors.white : AppTheme.mutedText,
+                        color: plan.isActive ? context.appColors.onSurface : context.appColors.mutedText,
                       ),
                     ),
                     SizedBox(height: 2.h),
@@ -370,7 +376,7 @@ class _PlanListTile extends StatelessWidget {
                       'Key: ${plan.key}',
                       style: GoogleFonts.jetBrainsMono(
                         fontSize: 10.sp,
-                        color: AppTheme.mutedText,
+                        color: context.appColors.mutedText,
                       ),
                     ),
                   ],
@@ -381,11 +387,11 @@ class _PlanListTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    '₹${plan.fee.toInt()}',
+                    '₹${plan.fee == plan.fee.roundToDouble() ? plan.fee.toInt() : plan.fee.toStringAsFixed(2)}',
                     style: GoogleFonts.anton(
                       fontSize: 20.sp,
                       color:
-                          plan.isActive ? AppTheme.primary : AppTheme.mutedText,
+                          plan.isActive ? context.appColors.primary : context.appColors.mutedText,
                     ),
                   ),
                   Row(
@@ -398,7 +404,7 @@ class _PlanListTile extends StatelessWidget {
                         icon: Icon(
                           Icons.edit_outlined,
                           size: 18.w,
-                          color: Colors.white70,
+                          color: context.appColors.mutedText,
                         ),
                       ),
                       IconButton(
@@ -411,8 +417,8 @@ class _PlanListTile extends StatelessWidget {
                               : Icons.unarchive_outlined,
                           size: 18.w,
                           color: plan.isActive
-                              ? AppTheme.mutedText
-                              : AppTheme.primary,
+                              ? context.appColors.mutedText
+                              : context.appColors.primary,
                         ),
                       ),
                     ],
@@ -581,7 +587,7 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
                 style: GoogleFonts.anton(
                   fontSize: 18.sp,
                   letterSpacing: 1.2,
-                  color: AppTheme.primary,
+                  color: context.appColors.primary,
                 ),
               ),
               SizedBox(height: 16.h),
@@ -650,8 +656,8 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
                       keyboardType: TextInputType.number,
                       validator: (v) {
                         final parsed = int.tryParse(v?.trim() ?? '');
-                        if (parsed == null || parsed < 1) {
-                          return 'Enter >= 1';
+                        if (parsed == null || parsed < 1 || parsed > 120) {
+                          return 'Enter 1–120';
                         }
                         return null;
                       },
@@ -681,7 +687,7 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
                 SizedBox(height: 10.h),
                 Text(
                   _errorText!,
-                  style: TextStyle(color: AppTheme.error, fontSize: 12.sp),
+                  style: TextStyle(color: context.appColors.error, fontSize: 12.sp),
                 ),
               ],
               SizedBox(height: 20.h),
@@ -695,11 +701,11 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor:
                         (!_isSaving && (!isEditing || _hasChanges))
-                            ? AppTheme.primary
-                            : AppTheme.surfaceContainerHighest,
-                    foregroundColor: AppTheme.onPrimary,
-                    disabledBackgroundColor: AppTheme.surfaceContainerHighest,
-                    disabledForegroundColor: AppTheme.mutedText,
+                            ? context.appColors.primary
+                            : context.appColors.surfaceContainerHighest,
+                    foregroundColor: context.appColors.onPrimary,
+                    disabledBackgroundColor: context.appColors.surfaceContainerHighest,
+                    disabledForegroundColor: context.appColors.mutedText,
                     padding: EdgeInsets.symmetric(vertical: 14.h),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8.w),
@@ -709,9 +715,9 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
                       ? SizedBox(
                           height: 18.w,
                           width: 18.w,
-                          child: const CircularProgressIndicator(
+                          child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: AppTheme.onPrimary,
+                            color: context.appColors.onPrimary,
                           ),
                         )
                       : Text(
@@ -746,7 +752,7 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
       onChanged: onChanged,
       validator: validator,
       style: TextStyle(
-        color: readOnly ? AppTheme.mutedText : Colors.white,
+        color: readOnly ? context.appColors.mutedText : context.appColors.onSurface,
         fontSize: 14.sp,
       ),
       decoration: InputDecoration(
@@ -754,22 +760,22 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
         hintText: hint,
         labelStyle: GoogleFonts.jetBrainsMono(
           fontSize: 11.sp,
-          color: AppTheme.mutedText,
+          color: context.appColors.mutedText,
         ),
-        hintStyle: TextStyle(color: Colors.white24, fontSize: 13.sp),
+        hintStyle: TextStyle(color: context.appColors.mutedText, fontSize: 13.sp),
         filled: true,
-        fillColor: AppTheme.surfaceContainer,
+        fillColor: context.appColors.surfaceContainer,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8.w),
-          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+          borderSide: BorderSide(color: context.appColors.subtleBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8.w),
-          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+          borderSide: BorderSide(color: context.appColors.subtleBorder),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8.w),
-          borderSide: const BorderSide(color: AppTheme.primary),
+          borderSide: BorderSide(color: context.appColors.primary),
         ),
       ),
     );

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -544,5 +545,48 @@ void main() {
       });
       expect(res['deleted'], 3);
     });
+
+    test('fetchSentDueKeys wraps SocketException and TimeoutException as WhatsAppBackendException',
+        () async {
+      final service = WhatsAppBackendService(
+        client: MockClient((_) async => http.Response('{}', 200)),
+        baseUrl: testBaseUrl,
+        accessTokenProvider: () => testToken,
+      );
+
+      final socketClient = _ThrowingDueLogSupabaseClient(
+        const SocketException('No route to host'),
+      );
+      await expectLater(
+        service.fetchSentDueKeys(socketClient),
+        throwsA(isA<WhatsAppBackendException>()),
+      );
+
+      final timeoutClient = _ThrowingDueLogSupabaseClient(
+        TimeoutException('Timed out'),
+      );
+      await expectLater(
+        service.fetchSentDueKeys(timeoutClient),
+        throwsA(isA<WhatsAppBackendException>()),
+      );
+    });
   });
+}
+
+class _ThrowingDueLogSupabaseClient extends Fake implements SupabaseClient {
+  final Object error;
+  _ThrowingDueLogSupabaseClient(this.error);
+
+  @override
+  SupabaseQueryBuilder from(String table) => _ThrowingDueLogQueryBuilder(error);
+}
+
+class _ThrowingDueLogQueryBuilder extends Fake implements SupabaseQueryBuilder {
+  final Object error;
+  _ThrowingDueLogQueryBuilder(this.error);
+
+  @override
+  PostgrestFilterBuilder<PostgrestList> select([String columns = '*']) {
+    throw error;
+  }
 }

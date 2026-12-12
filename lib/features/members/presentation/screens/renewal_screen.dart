@@ -102,12 +102,14 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
         .join()
         .toUpperCase();
     return Container(
-      color: isExpired ? const Color(0xFF3A1F1F) : const Color(0xFF1F3A22),
+      color: isExpired
+          ? context.appColors.error.withValues(alpha: 0.14)
+          : context.appColors.primary.withValues(alpha: 0.14),
       child: Center(
         child: Text(
           initials.isNotEmpty ? initials : '?',
           style: GoogleFonts.anton(
-            color: isExpired ? AppTheme.error : AppTheme.primary,
+            color: isExpired ? context.appColors.error : context.appColors.primary,
             fontWeight: FontWeight.w600,
             fontSize: 16.sp,
             letterSpacing: 1,
@@ -140,11 +142,11 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.dark(
-              primary: AppTheme.primary,
-              onPrimary: AppTheme.onPrimary,
-              surface: AppTheme.surfaceContainerLow,
-              onSurface: Colors.white,
+            colorScheme: Theme.of(context).colorScheme.copyWith(
+              primary: context.appColors.primary,
+              onPrimary: context.appColors.onPrimary,
+              surface: context.appColors.surfaceContainerLow,
+              onSurface: context.appColors.onSurface,
             ),
           ),
           child: child!,
@@ -159,10 +161,10 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
   Future<void> _confirmRenewal() async {
     if (_selectedPlanKey == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
             'Please select a membership plan',
-            style: TextStyle(color: AppTheme.error),
+            style: TextStyle(color: context.appColors.error),
           ),
         ),
       );
@@ -172,10 +174,10 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
     final loadedPlans = ref.read(plansProvider).valueOrNull;
     if (loadedPlans == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
             'Membership plans are still loading, please wait',
-            style: TextStyle(color: AppTheme.error),
+            style: TextStyle(color: context.appColors.error),
           ),
         ),
       );
@@ -184,10 +186,10 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
     final plan = GymPlans.byKey(_selectedPlanKey!, plans: loadedPlans);
     if (plan == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
             'Selected plan is no longer available',
-            style: TextStyle(color: AppTheme.error),
+            style: TextStyle(color: context.appColors.error),
           ),
         ),
       );
@@ -205,10 +207,10 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
     );
     if (expiryDay.isBefore(startDay)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
             'Expiry date cannot be before start date',
-            style: TextStyle(color: AppTheme.error),
+            style: TextStyle(color: context.appColors.error),
           ),
         ),
       );
@@ -263,7 +265,7 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
           SnackBar(
             content: Text(
               'Failed to renew membership: ${f.message}',
-              style: const TextStyle(color: AppTheme.error),
+              style: TextStyle(color: context.appColors.error),
             ),
           ),
         );
@@ -297,7 +299,7 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
         : null;
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: context.appColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -306,7 +308,7 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
           style: GoogleFonts.anton(
             letterSpacing: 1.5,
             fontSize: 18.sp,
-            color: AppTheme.primary,
+            color: context.appColors.primary,
           ),
         ),
       ),
@@ -319,9 +321,9 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                     width: double.infinity,
                     padding: EdgeInsets.all(12.w),
                     decoration: BoxDecoration(
-                      color: AppTheme.surfaceContainerLow,
+                      color: context.appColors.surfaceContainerLow,
                       border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.04),
+                        color: context.appColors.divider,
                         width: 1,
                       ),
                       borderRadius: BorderRadius.circular(8.w),
@@ -336,7 +338,7 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(4.w),
                               border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.1),
+                                color: context.appColors.subtleBorder,
                                 width: 1,
                               ),
                             ),
@@ -382,7 +384,7 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                                       widget.member.name.toUpperCase(),
                                       style: GoogleFonts.anton(
                                         fontSize: 18.sp,
-                                        color: Colors.white,
+                                        color: context.appColors.onSurface,
                                         letterSpacing: 0.5,
                                       ),
                                     ),
@@ -401,7 +403,7 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                                       'SR NO: $srDisplay',
                                       style: GoogleFonts.jetBrainsMono(
                                         fontSize: 11.sp,
-                                        color: AppTheme.mutedText,
+                                        color: context.appColors.mutedText,
                                       ),
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -419,8 +421,8 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                                           color: (widget.member.daysUntilExpiry ??
                                                       0) <
                                                   0
-                                              ? AppTheme.error
-                                              : AppTheme.primary,
+                                              ? context.appColors.error
+                                              : context.appColors.primary,
                                         ),
                                       ),
                                     ),
@@ -450,18 +452,18 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                       width: double.infinity,
                       padding: EdgeInsets.all(14.w),
                       decoration: BoxDecoration(
-                        color: AppTheme.surfaceContainerLow,
+                        color: context.appColors.surfaceContainerLow,
                         borderRadius: BorderRadius.circular(8.w),
                         border: Border.all(
-                          color: AppTheme.error.withValues(alpha: 0.3),
+                          color: context.appColors.error.withValues(alpha: 0.3),
                         ),
                       ),
                       child: Row(
                         children: [
-                          const Expanded(
+                          Expanded(
                             child: Text(
                               'Failed to load plans',
-                              style: TextStyle(color: AppTheme.error),
+                              style: TextStyle(color: context.appColors.error),
                             ),
                           ),
                           TextButton(
@@ -527,9 +529,9 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                     width: double.infinity,
                     padding: EdgeInsets.all(16.w),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF111700),
+                      color: context.appColors.primary.withValues(alpha: 0.08),
                       border: Border.all(
-                        color: AppTheme.primary.withValues(alpha: 0.3),
+                        color: context.appColors.primary.withValues(alpha: 0.3),
                         width: 1.2,
                       ),
                       borderRadius: BorderRadius.circular(8.w),
@@ -547,7 +549,7 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                             'NEW EXPIRY DATE',
                             style: TextStyle(
                               fontSize: 11.sp,
-                              color: AppTheme.mutedText,
+                              color: context.appColors.mutedText,
                               fontWeight: FontWeight.bold,
                               letterSpacing: 0.5,
                             ),
@@ -557,13 +559,13 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                             GymDateUtils.formatDisplayDate(_selectedExpiryDate),
                             style: GoogleFonts.anton(
                               fontSize: 26.sp,
-                              color: AppTheme.primary,
+                              color: context.appColors.primary,
                               letterSpacing: 1,
                             ),
                           ),
                           SizedBox(height: 10.h),
                           Divider(
-                            color: AppTheme.primary.withValues(alpha: 0.15),
+                            color: context.appColors.primary.withValues(alpha: 0.15),
                             height: 1,
                           ),
                           SizedBox(height: 10.h),
@@ -576,7 +578,7 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                                       'NO PLAN',
                                   style: GoogleFonts.jetBrainsMono(
                                     fontSize: 11.sp,
-                                    color: AppTheme.onSurface,
+                                    color: context.appColors.onSurface,
                                     fontWeight: FontWeight.bold,
                                   ),
                                   overflow: TextOverflow.ellipsis,
@@ -589,7 +591,7 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                                     : '₹0',
                                 style: GoogleFonts.anton(
                                   fontSize: 15.sp,
-                                  color: AppTheme.primary,
+                                  color: context.appColors.primary,
                                   letterSpacing: 0.5,
                                 ),
                               ),
@@ -600,10 +602,11 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                                   vertical: 3.h,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF1F3A22),
+                                  color: context.appColors.primary
+                                      .withValues(alpha: 0.14),
                                   borderRadius: BorderRadius.circular(4.w),
                                   border: Border.all(
-                                    color: AppTheme.primary
+                                    color: context.appColors.primary
                                         .withValues(alpha: 0.35),
                                   ),
                                 ),
@@ -612,7 +615,7 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                                   style: GoogleFonts.jetBrainsMono(
                                     fontSize: 10.sp,
                                     fontWeight: FontWeight.bold,
-                                    color: AppTheme.primary,
+                                    color: context.appColors.primary,
                                   ),
                                 ),
                               ),
@@ -629,11 +632,11 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                       height: 52.h,
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primary,
-                          foregroundColor: AppTheme.onPrimary,
+                          backgroundColor: context.appColors.primary,
+                          foregroundColor: context.appColors.onPrimary,
                           disabledBackgroundColor:
-                              AppTheme.primary.withValues(alpha: 0.7),
-                          disabledForegroundColor: AppTheme.onPrimary,
+                              context.appColors.primary.withValues(alpha: 0.7),
+                          disabledForegroundColor: context.appColors.onPrimary,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8.w),
                           ),
@@ -651,7 +654,7 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                                 children: [
                                   ExpressiveLoader(
                                     size: 20.w,
-                                    color: AppTheme.onPrimary,
+                                    color: context.appColors.onPrimary,
                                     semanticsLabel: 'Updating membership',
                                   ),
                                   SizedBox(width: 10.w),
@@ -685,7 +688,7 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
     return Text(
       title,
       style: GoogleFonts.anton(
-        color: AppTheme.mutedText,
+        color: context.appColors.mutedText,
         fontSize: 12.sp,
         letterSpacing: 1,
       ),
@@ -704,16 +707,16 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
         decoration: BoxDecoration(
-          color: AppTheme.surfaceContainerLow,
+          color: context.appColors.surfaceContainerLow,
           border: Border.all(
-            color: Colors.white.withValues(alpha: 0.04),
+            color: context.appColors.divider,
             width: 1,
           ),
           borderRadius: BorderRadius.circular(6.w),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 18.w, color: AppTheme.mutedText),
+            Icon(icon, size: 18.w, color: context.appColors.mutedText),
             SizedBox(width: 8.w),
             Expanded(
               child: Column(
@@ -723,7 +726,7 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                     label,
                     style: TextStyle(
                       fontSize: 10.sp,
-                      color: AppTheme.mutedText,
+                      color: context.appColors.mutedText,
                     ),
                   ),
                   SizedBox(height: 2.h),
@@ -731,7 +734,7 @@ class _RenewalScreenState extends ConsumerState<RenewalScreen> {
                     GymDateUtils.formatDisplayDate(date),
                     style: GoogleFonts.jetBrainsMono(
                       fontSize: 12.sp,
-                      color: Colors.white,
+                      color: context.appColors.onSurface,
                       fontWeight: FontWeight.bold,
                     ),
                   ),

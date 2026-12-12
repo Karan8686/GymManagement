@@ -77,7 +77,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           )
         : Scaffold(
             key: const ValueKey<String>('login_scaffold'),
-            backgroundColor: AppTheme.background,
+            backgroundColor: context.appColors.background,
             body: SafeArea(
               child: Center(
                 child: SingleChildScrollView(
@@ -94,11 +94,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           width: 96.w,
                           height: 96.w,
                           decoration: BoxDecoration(
-                            color: AppTheme.primary,
+                            color: context.appColors.primary,
                             borderRadius: BorderRadius.circular(20.w),
                             boxShadow: [
                               BoxShadow(
-                                color: AppTheme.primary.withValues(alpha: 0.25),
+                                color: context.appColors.primary.withValues(alpha: 0.25),
                                 blurRadius: 24,
                                 offset: const Offset(0, 6),
                               ),
@@ -108,7 +108,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             child: Icon(
                               Icons.fitness_center_rounded,
                               size: 48.w,
-                              color: AppTheme.onPrimary,
+                              color: context.appColors.onPrimary,
                             ),
                           ),
                         ),
@@ -124,7 +124,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               'LIONS GYMS',
                               style: GoogleFonts.anton(
                                 fontSize: 34.sp,
-                                color: AppTheme.primary,
+                                color: context.appColors.primary,
                                 letterSpacing: 2,
                               ),
                               textAlign: TextAlign.center,
@@ -134,7 +134,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               'Manage gym memberships and fees\nwith cloud sync',
                               style: TextStyle(
                                 fontSize: 14.sp,
-                                color: AppTheme.mutedText,
+                                color: context.appColors.mutedText,
                                 height: 1.5,
                               ),
                               textAlign: TextAlign.center,
@@ -149,17 +149,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         Container(
                           padding: EdgeInsets.all(14.w),
                           decoration: BoxDecoration(
-                            color: AppTheme.error.withValues(alpha: 0.1),
+                            color: context.appColors.error.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(8.w),
                             border: Border.all(
-                              color: AppTheme.error.withValues(alpha: 0.4),
+                              color: context.appColors.error.withValues(alpha: 0.4),
                             ),
                           ),
                           child: Row(
                             children: [
                               Icon(
                                 Icons.error_outline,
-                                color: AppTheme.error,
+                                color: context.appColors.error,
                                 size: 20.w,
                               ),
                               SizedBox(width: 12.w),
@@ -167,7 +167,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 child: Text(
                                   errorMessage,
                                   style: TextStyle(
-                                    color: AppTheme.error,
+                                    color: context.appColors.error,
                                     fontSize: 13.sp,
                                   ),
                                 ),
@@ -192,7 +192,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               icon: isLoading
                                   ? ExpressiveLoader(
                                       size: 20.w,
-                                      color: AppTheme.onPrimary,
+                                      color: context.appColors.onPrimary,
                                     )
                                   : Icon(Icons.login_rounded, size: 20.w),
                               label: Text(
@@ -205,10 +205,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 ),
                               ),
                               style: FilledButton.styleFrom(
-                                backgroundColor: AppTheme.primary,
-                                foregroundColor: AppTheme.onPrimary,
+                                backgroundColor: context.appColors.primary,
+                                foregroundColor: context.appColors.onPrimary,
                                 disabledBackgroundColor:
-                                    AppTheme.primary.withValues(alpha: 0.6),
+                                    context.appColors.primary.withValues(alpha: 0.6),
                                 elevation: 0,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(8.w),
@@ -227,10 +227,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           width: double.infinity,
                           padding: EdgeInsets.all(20.w),
                           decoration: BoxDecoration(
-                            color: AppTheme.surfaceContainer,
+                            color: context.appColors.surfaceContainer,
                             borderRadius: BorderRadius.circular(12.w),
                             border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.08),
+                              color: context.appColors.subtleBorder,
                             ),
                           ),
                           child: Column(
@@ -241,7 +241,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 style: GoogleFonts.jetBrainsMono(
                                   fontSize: 11.sp,
                                   fontWeight: FontWeight.bold,
-                                  color: AppTheme.mutedText,
+                                  color: context.appColors.mutedText,
                                   letterSpacing: 1,
                                 ),
                               ),
@@ -287,7 +287,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         return FadeThroughTransition(
           animation: primaryAnimation,
           secondaryAnimation: secondaryAnimation,
-          fillColor: AppTheme.background,
+          fillColor: context.appColors.background,
           child: child,
         );
       },
@@ -302,12 +302,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         Container(
           padding: EdgeInsets.all(8.w),
           decoration: BoxDecoration(
-            color: AppTheme.primary.withValues(alpha: 0.12),
+            color: context.appColors.primary.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(8.w),
           ),
           child: Icon(
             icon,
-            color: AppTheme.primary,
+            color: context.appColors.primary,
             size: 18.w,
           ),
         ),
@@ -319,7 +319,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               Text(
                 title,
                 style: TextStyle(
-                  color: AppTheme.onSurface,
+                  color: context.appColors.onSurface,
                   fontWeight: FontWeight.w600,
                   fontSize: 14.sp,
                 ),
@@ -328,7 +328,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               Text(
                 description,
                 style: TextStyle(
-                  color: AppTheme.mutedText,
+                  color: context.appColors.mutedText,
                   fontSize: 12.sp,
                   height: 1.4,
                 ),

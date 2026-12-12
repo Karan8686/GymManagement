@@ -89,13 +89,13 @@ class _PlanCard extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 10.h),
             decoration: BoxDecoration(
               color: isSelected
-                  ? AppTheme.primary.withValues(alpha: 0.12)
-                  : AppTheme.surfaceContainer,
+                  ? context.appColors.primary.withValues(alpha: 0.12)
+                  : context.appColors.surfaceContainer,
               borderRadius: BorderRadius.circular(8.w),
               border: Border.all(
                 color: isSelected
-                    ? AppTheme.primary
-                    : Colors.white.withValues(alpha: 0.1),
+                    ? context.appColors.primary
+                    : context.appColors.subtleBorder,
                 width: isSelected ? 1.5 : 1,
               ),
             ),
@@ -114,8 +114,8 @@ class _PlanCard extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.5,
                           color: isSelected
-                              ? AppTheme.primary
-                              : AppTheme.mutedText,
+                              ? context.appColors.primary
+                              : context.appColors.mutedText,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -130,7 +130,7 @@ class _PlanCard extends StatelessWidget {
                               Icons.check_circle,
                               key: const ValueKey('selected'),
                               size: 14.w,
-                              color: AppTheme.primary,
+                              color: context.appColors.primary,
                             )
                           : SizedBox(
                               key: const ValueKey('unselected'),
@@ -146,16 +146,16 @@ class _PlanCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13.sp,
                     fontWeight: FontWeight.w600,
-                    color: Colors.white,
+                    color: context.appColors.onSurface,
                   ),
                 ),
                 SizedBox(height: 4.h),
                 Text(
-                  '₹${plan.fee.toInt()}',
+                  '₹${plan.fee == plan.fee.roundToDouble() ? plan.fee.toInt() : plan.fee.toStringAsFixed(2)}',
                   style: GoogleFonts.anton(
                     fontSize: 17.sp,
                     letterSpacing: 0.5,
-                    color: isSelected ? AppTheme.primary : AppTheme.onSurface,
+                    color: isSelected ? context.appColors.primary : context.appColors.onSurface,
                   ),
                 ),
               ],

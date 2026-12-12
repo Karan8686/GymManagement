@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../../core/config/env.dart';
+import '../../../core/config/gym_plans.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../utils/logger.dart';
 import '../../members/domain/member.dart';
@@ -58,8 +59,12 @@ class CsvImporter {
   }
 
   /// Converts parsed CSV rows into unified [Member] domain entities.
-  static List<Member> csvRowsToMembers(List<List<String>> csvRows) {
+  static List<Member> csvRowsToMembers(
+    List<List<String>> csvRows, {
+    List<GymPlan>? plans,
+  }) {
     if (csvRows.isEmpty) return [];
+    final effectivePlans = plans ?? GymPlans.all;
 
     final headers = csvRows[0]
         .map((h) => h.replaceFirst('\uFEFF', '').trim())
@@ -150,6 +155,15 @@ class CsvImporter {
         }
       }
 
+      final resolvedPlanKey = GymPlans.resolvePlanKey(
+        rawData,
+        fee,
+        plans: effectivePlans,
+      );
+      final resolvedPlanId = resolvedPlanKey != null
+          ? GymPlans.byKey(resolvedPlanKey, plans: effectivePlans)?.id
+          : null;
+
       members.add(Member(
         id: '',
         srNo: srNo,
@@ -161,6 +175,7 @@ class CsvImporter {
         membershipExpiryDate: dueDate,
         paymentDate: paymentDate,
         imageUrl: imageUrl.isNotEmpty ? imageUrl : null,
+        planId: resolvedPlanId,
         rawData: Map<String, dynamic>.unmodifiable(rawData),
       ));
     }
@@ -173,6 +188,7 @@ class CsvImporter {
     String sheetUrl,
     MemberRepository repository, {
     void Function(int current, int total)? onProgress,
+    List<GymPlan>? plans,
   }) async {
     String csvUrl = sheetUrl;
     if (sheetUrl.contains('docs.google.com/spreadsheets')) {
@@ -222,7 +238,12 @@ class CsvImporter {
         'Downloaded Google Sheet CSV is not valid UTF-8 text.',
       );
     }
-    return importFromCsvString(csvText, repository, onProgress: onProgress);
+    return importFromCsvString(
+      csvText,
+      repository,
+      onProgress: onProgress,
+      plans: plans,
+    );
   }
 
   /// Deduplicates [members] globally by trimmed `srNo` (or phone+name when
@@ -260,9 +281,10 @@ class CsvImporter {
     String csvText,
     MemberRepository repository, {
     void Function(int current, int total)? onProgress,
+    List<GymPlan>? plans,
   }) async {
     final csvRows = parseCsv(csvText);
-    final parsedMembers = csvRowsToMembers(csvRows);
+    final parsedMembers = csvRowsToMembers(csvRows, plans: plans);
     final members = deduplicateMembers(parsedMembers);
 
     if (members.isEmpty) return 0;

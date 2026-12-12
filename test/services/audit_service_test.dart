@@ -156,5 +156,21 @@ void main() {
       final local = await AuditService.getRecentLogs(1);
       expect(local.first['action'], 'UPDATE_MEMBER');
     });
+
+    test('getRecentLogs skips malformed JSON entries instead of aborting',
+        () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('audit_log', [
+        '{"action":"VALID_NEW","details":"newest"}',
+        '{corrupted json',
+        '"not a map"',
+        '{"action":"VALID_OLD","details":"older"}',
+      ]);
+
+      final logs = await AuditService.getRecentLogs(2);
+      expect(logs, hasLength(2));
+      expect(logs[0]['action'], 'VALID_NEW');
+      expect(logs[1]['action'], 'VALID_OLD');
+    });
   });
 }

@@ -5,6 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/config/app_theme.dart';
 import 'core/config/env.dart';
+import 'core/config/theme_mode_provider.dart';
 import 'features/auth/presentation/screens/auth_gate.dart';
 import 'services/network_service.dart';
 import 'utils/logger.dart';
@@ -44,14 +45,19 @@ Future<void> main() async {
   }
 }
 
-class LionsGymApp extends StatelessWidget {
+class LionsGymApp extends ConsumerWidget {
   const LionsGymApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeMode =
+        ref.watch(themeModeProvider).valueOrNull ?? ThemeMode.dark;
+
     return MaterialApp(
       title: 'Lions Gym',
-      theme: AppTheme.darkTheme,
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: themeMode,
       builder: (context, child) {
         ScreenUtil.ensureScreenSize();
         final textScaler = MediaQuery.textScalerOf(context).clamp(

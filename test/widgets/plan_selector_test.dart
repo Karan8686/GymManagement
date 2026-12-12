@@ -125,6 +125,36 @@ void main() {
       expect(find.text('₹999'), findsNothing);
       expect(find.byIcon(Icons.check_circle), findsOneWidget);
     });
+
+    testWidgets('displays decimal plan fees without integer truncation',
+        (tester) async {
+      const customPlans = [
+        GymPlan(
+          id: '1',
+          key: 'Promo_Plan',
+          label: 'Promo Plan',
+          category: 'Weight',
+          fee: 599.5,
+          months: 1,
+          isActive: true,
+        ),
+      ];
+
+      await tester.pumpWidget(
+        wrapWithApp(
+          PlanSelector(
+            selectedPlanKey: 'Promo_Plan',
+            onPlanSelected: (_, _, _) {},
+          ),
+          overrides: [
+            plansProvider.overrideWith(() => _StubPlansNotifier(customPlans)),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('₹599.50'), findsOneWidget);
+    });
   });
 }
 
